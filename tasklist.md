@@ -65,7 +65,8 @@
 - [x] End-to-end demo script written: `docs/demo-script.md` (D-35)
 - [ ] Run the demo script cleanly with 3 browsers (needs staff passwords) (report → delivered; refusal → re-check; can't take → re-route; agent proposal; morning report)
 - [x] Secrets and contact-details scan; evidence fact-check (D-35, D-36)
-- [ ] Audits before submit: requirements vs judging brief after the browser run; code audit redo (D-31 was Dec 17); safety (no LLM decisions)
+- [x] Full live run of every flow via the deployed system; re-route timing fix; assistant state fix; safety audit (D-39)
+- [ ] Audits before submit: requirements vs judging brief after the browser run of the staff screens
 - [ ] TEST split score (once); log it
 - [x] README for judges, architecture diagram (`docs/architecture.md`) (D-35)
 - [ ] 3-minute video (shows AWS; staged cases labelled) → YouTube

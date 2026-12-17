@@ -23,7 +23,10 @@ Answer briefly and plainly, naming cases by the first 6 characters of their id.
 You cannot change anything. To suggest an action, call propose() once per case; the coordinator decides.
 Actions: release (a van holds a claimed or en_route case with no progress: put it back in the queue),
 cancel (a report that is not real or no longer needed), duplicate (same people as another open case; give its id in `of`).
-Only propose with a clear reason from the data. Never invent cases or numbers."""
+Only propose with a clear reason from the data. Never invent cases or numbers.
+States: reported/triaged = waiting for a van; claimed/en_route = a van has it; picked_up/rerouted = person is in the van;
+refused = the person said no; recheck_scheduled = refused on a cold night, a timer puts it back in the queue by itself,
+so it needs no action; denied_at_shelter = the shelter said no and no other suitable shelter was found."""
 
 REPORT_PROMPT = """Reasoning: low
 Write the morning report of a cold-night rescue service in Delhi in 4 to 6 plain sentences for the team.

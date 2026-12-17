@@ -151,15 +151,17 @@ def _shelters():
     return list(json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read()).values())
 
 
-def _pick(case):
-    """{"destination", "backup"} by the rules on real road times, skipping shelters that already said no."""
+def _pick(case, start=None):
+    """{"destination", "backup"} by the rules on real road times from `start` (default: where the person was found),
+    skipping shelters that already said no."""
+    lat, lon = start or (case["lat"], case["lon"])
     purposes = {p for tier in rules.suitable_purposes(case) for p in tier}
     denied = {d["shelter_id"] for d in case.get("denied_shelters", [])}
     near = sorted((s for s in _shelters() if s.get("purpose") in purposes and s["shelter_id"] not in denied),
-                  key=lambda s: rules.metres(case["lat"], case["lon"], s["lat"], s["lon"]))[:NEAREST]
+                  key=lambda s: rules.metres(lat, lon, s["lat"], s["lon"]))[:NEAREST]
     if not near:
         raise ValueError("no suitable shelter found")
-    mins = roads.minutes_matrix(ROUTES, [(case["lat"], case["lon"])], [(s["lat"], s["lon"]) for s in near])[0]
+    mins = roads.minutes_matrix(ROUTES, [(lat, lon)], [(s["lat"], s["lon"]) for s in near])[0]
     road = {s["shelter_id"]: m for s, m in zip(near, mins)}
     today = datetime.now(IST).date().isoformat()
     primary, backup = rules.pick_destination(case, near, road, today=today)
@@ -185,7 +187,8 @@ def _reroute(cid, reason):
     dest = case.get("destination")
     denied = case.get("denied_shelters", []) + ([{"shelter_id": dest["shelter_id"], "reason": reason}] if dest else [])
     try:
-        nxt = _pick({**case, "denied_shelters": denied})
+        # the van is at the shelter that said no, so road times start there
+        nxt = _pick({**case, "denied_shelters": denied}, start=dest and (dest["lat"], dest["lon"]))
     except ValueError:
         nxt = {"destination": None, "backup": None}
     S.enrich(cid, {"denied_shelters": denied, **nxt}, actor="rules")
