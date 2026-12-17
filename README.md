@@ -37,3 +37,10 @@ npm run dev
 ```
 
 All demo cases are staged by the team. No real homeless people's photos or data are used. Raw DUSIB HTML is not committed because it lists staff phone numbers.
+
+## Staff logins (Cognito)
+Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. Set a password yourself (10+ chars, a number and a lowercase letter):
+```
+aws cognito-idp admin-set-user-password --region ap-southeast-2 --user-pool-id <UserPoolId output> --username van-7 --password '<your password>' --permanent
+```
+`web/.env.local` needs `VITE_COGNITO_CLIENT_ID` (the `UserPoolClientId` output).

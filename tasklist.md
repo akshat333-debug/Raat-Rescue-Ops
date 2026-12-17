@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~18:15 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~19:00 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 2 left: Cognito login (needs the team's OK to create user accounts) and the DEV model pick once voice notes exist. Then Day 3.
+**Current focus:** Team sets test passwords (README) and tries each role. Then Day 3: live updates, caretaker re-route, refusal re-check, coordinator agent.
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -47,7 +47,7 @@
 - [x] Duplicate suggestion (D-22, D-28): computed during enrichment; coordinator sees "Maybe the same as #…" and confirms with one button. Checked in the browser
 - [x] Destination: `POST /cases/{id}/destination` (crew screen calls it on claim): 8 nearest suitable shelters, Location route matrix road minutes, `rules.pick_destination`, saved on the case with a backup. Checked live: family at Nizamuddin to a Families shelter 4.3 min away, intoxicated man at ISBT to General 3.2 min
 - [x] Crew screen: queue sorted by priority, claim (auto destination + backup), "Plan my route" (`POST /crews/{crew}/route`, real road minutes, 6 seats). Checked in the browser
-- [ ] Cognito user pool with groups; login on the web app
+- [x] Cognito user pool with groups; login on the web app (D-30): pool, 4 groups, JWT authorizer, role checks with 6 tests, web sign-in with first-login password change. Board without a token gives 401
 
 ## Next: Day 3 (Dec 19)
 - [ ] Live updates: AppSync (fallback: 5 s polling)

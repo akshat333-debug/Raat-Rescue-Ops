@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, upload } from './api'
+import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import CaseMap from './CaseMap'
 
 const ROLES = ['spotter', 'crew', 'caretaker', 'coordinator']
@@ -147,15 +148,47 @@ function CaseList({ cases, actions }) {
   )
 }
 
-function Board({ role }) {
+function Login({ onUser }) {
+  const [name, setName] = useState('')
+  const [pw, setPw] = useState('')
+  const [challenge, setChallenge] = useState(null)
+  const [msg, setMsg] = useState('')
+  async function submit(e) {
+    e.preventDefault()
+    try {
+      const r = challenge ? await setNewPassword(challenge.challenge, challenge.username, pw) : await signIn(name, pw)
+      if (r.challenge) {
+        setChallenge(r)
+        setPw('')
+        setMsg('First sign-in: choose your own password (10+ characters, with a number and a lowercase letter).')
+      } else onUser(r)
+    } catch (err) {
+      setMsg(err.message)
+    }
+  }
+  return (
+    <form onSubmit={submit}>
+      <p className="muted">Staff sign-in (crew, caretaker, coordinator). Spotters report without an account.</p>
+      {!challenge && (<><label htmlFor="user">Username</label>
+        <input id="user" value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" /></>)}
+      <label htmlFor="pw">{challenge ? 'New password' : 'Password'}</label>
+      <input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)}
+        autoComplete={challenge ? 'new-password' : 'current-password'} />
+      <button disabled={!pw || (!challenge && !name)}>{challenge ? 'Set password' : 'Sign in'}</button>
+      <p role="status">{msg}</p>
+    </form>
+  )
+}
+
+function Board({ role, user }) {
   const { cases, error, setError, reload } = useCases()
-  const [crew, setCrew] = useState('van-7')
-  const act = (path, body) => api(path, { method: 'POST', body: { ...body, actor: role === 'crew' ? crew : role } })
+  const crew = user.name
+  const act = (path, body) => api(path, { method: 'POST', body })
     .then(reload, (e) => setError(e.message))
   const [route, setRoute] = useState(null)
   // claim, then let the rules pick a shelter and a backup on real road times
-  const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: crew, actor: crew } })
-    .then(() => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: { actor: crew } }))
+  const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: {} })
+    .then(() => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} }))
     .then(reload, (e) => setError(e.message))
   function planRoute() {
     const send = (lat, lon) => api(`/crews/${crew}/route`, { method: 'POST', body: { lat, lon, seats: 6 } })
@@ -191,8 +224,7 @@ function Board({ role }) {
     <>
       {role === 'crew' && (
         <p>
-          <label>Van <input value={crew} onChange={(e) => setCrew(e.target.value)} size={8} /></label>
-          <button onClick={planRoute}>Plan my route</button>
+          Van <strong>{crew}</strong> <button onClick={planRoute}>Plan my route</button>
         </p>
       )}
       {role === 'crew' && route && (
@@ -211,16 +243,25 @@ function Board({ role }) {
 
 export default function App() {
   const [role, setRole] = useState('spotter')
+  const [user, setUser] = useState(currentUser)
+  // the API enforces roles; this only hides screens a login cannot use
+  const mayUse = (r) => r === 'spotter' || user?.groups.includes(r) || user?.groups.includes('coordinator')
   return (
     <main>
       <h1>Raat Rescue Ops</h1>
-      <p className="muted">Demo build: all cases are staged by the team.</p>
+      <p className="muted">
+        Demo build: all cases are staged by the team.
+        {user && <> Signed in as {user.name} <button onClick={() => { signOut(); setUser(null); setRole('spotter') }}>Sign out</button></>}
+      </p>
       <nav aria-label="Role">
         {ROLES.map((r) => (
           <button key={r} aria-pressed={role === r} onClick={() => setRole(r)}>{r}</button>
         ))}
       </nav>
-      {role === 'spotter' ? <Spotter /> : <Board key={role} role={role} />}
+      {role === 'spotter' ? <Spotter />
+        : !user ? <Login onUser={setUser} />
+          : !mayUse(role) ? <p className="muted">Your login is not in the {role} group.</p>
+            : <Board key={role} role={role} user={user} />}
     </main>
   )
 }

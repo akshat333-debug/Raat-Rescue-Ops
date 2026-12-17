@@ -42,10 +42,42 @@ def _resp(code, body):
             "body": json.dumps(body, default=str)}
 
 
-def _actor(event, body):
-    # shortcut: actor comes from the request until Cognito is wired (tasklist Day 2); then use JWT claims
+class Forbidden(Exception):
+    pass
+
+
+# Who may move a case to which state (plain code, D-30). Coordinators may do everything.
+MOVES = {"crew": {"en_route", "picked_up", "refused"}, "caretaker": {"delivered", "denied_at_shelter", "rerouted"}}
+
+
+def _identity(event):
+    """(username, groups) from the Cognito ID token checked by API Gateway; (None, set()) on public routes."""
     claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
-    return claims.get("cognito:username") or str(body.get("actor", "anonymous"))[:64]
+    raw = claims.get("cognito:groups", "")  # HTTP API passes list claims as a string like "[crew coordinator]"
+    groups = set(raw if isinstance(raw, list) else raw.strip("[]").replace(",", " ").split())
+    return claims.get("cognito:username"), groups
+
+
+def _actor(event, body):
+    user, _ = _identity(event)
+    # public spotter reports carry an unverified name, marked as such
+    return user or f"public:{str(body.get('actor', 'anonymous'))[:48]}"
+
+
+def _require(groups, *allowed):
+    if not groups & {*allowed, "coordinator"}:
+        raise Forbidden(f"needs one of: {', '.join(allowed + ('coordinator',))}")
+
+
+def _check_move(cid, to, user, groups):
+    if "coordinator" in groups:
+        return
+    role = next((g for g, moves in MOVES.items() if to in moves and g in groups), None)
+    if role is None:
+        raise Forbidden(f"your role cannot move a case to {to}")
+    case = S.get_case(cid)
+    if role == "crew" and case and case.get("crew_id") != user:
+        raise Forbidden("only the van that claimed this case can move it")
 
 
 def _report(body):
@@ -152,31 +184,41 @@ def handler(event, context):
         if not isinstance(body, dict):
             raise ValueError("body must be a JSON object")
         actor = _actor(event, body)
+        user, groups = _identity(event)
         if route == "POST /cases":
             case = S.create_case({**_report(body), **_media(body)}, actor=actor)
             LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
                           Payload=json.dumps({"case_id": case["case_id"]}).encode())
             return _resp(201, case)
         if route == "POST /cases/{id}/destination":
+            _require(groups, "crew")
             out = _destination(cid, actor)
             return _resp(200, out) if out else _resp(404, {"error": "not found"})
         if route == "POST /crews/{crew}/route":
-            return _resp(200, _route((event.get("pathParameters") or {}).get("crew", "")[:64], body))
+            crew = (event.get("pathParameters") or {}).get("crew", "")[:64]
+            _require(groups, "crew")
+            if "coordinator" not in groups and crew != user:
+                raise Forbidden("crews can only plan their own route")
+            return _resp(200, _route(crew, body))
         if route == "POST /uploads":
             return _resp(200, _upload(body))
         if route == "GET /shelters":
             return _resp(200, list(json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read()).values()))
+        if route in ("GET /cases", "GET /cases/{id}"):
+            _require(groups, "crew", "caretaker", "spotter")
         if route == "GET /cases":
             return _resp(200, [_with_urls(c) for c in S.list_open()])
         if route == "GET /cases/{id}":
             case = S.get_case(cid)
             return _resp(200, {**_with_urls(case), "history": S.history(cid)}) if case else _resp(404, {"error": "not found"})
         if route == "POST /cases/{id}/claim":
-            crew = body.get("crew_id")
+            _require(groups, "crew")
+            crew = user if "coordinator" not in groups else body.get("crew_id")  # crews claim for themselves
             if not isinstance(crew, str) or not crew:
                 raise ValueError("crew_id required")
             return _resp(200, S.claim_case(cid, crew_id=crew[:64]))
         if route == "POST /cases/{id}/transition":
+            _check_move(cid, str(body.get("to", "")), user, groups)
             reason = body.get("reason")
             return _resp(200, S.transition(cid, str(body.get("to", "")), actor=actor,
                                            reason=str(reason)[:200] if reason else None))
@@ -185,5 +227,7 @@ def handler(event, context):
         return _resp(400, {"error": str(e)})
     except store.InvalidTransition as e:
         return _resp(409, {"error": f"invalid transition: {e}"})
+    except Forbidden as e:
+        return _resp(403, {"error": str(e)})
     except store.Conflict:
         return _resp(409, {"error": "case was changed by someone else; refresh"})

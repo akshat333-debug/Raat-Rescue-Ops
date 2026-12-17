@@ -1,0 +1,67 @@
+"""Who may do what through the API (D-30). Calls the Lambda handler with the claims API Gateway would pass."""
+import importlib
+import json
+import os
+import sys
+import unittest
+
+import boto3
+from moto import mock_aws
+
+REGION = "ap-southeast-2"
+
+
+def ev(route, user=None, groups="", cid=None, body=None):
+    e = {"routeKey": route, "pathParameters": {"id": cid} if cid else {}, "body": json.dumps(body or {})}
+    if user:
+        e["requestContext"] = {"authorizer": {"jwt": {"claims": {"cognito:username": user, "cognito:groups": groups}}}}
+    return e
+
+
+@mock_aws
+class RolesTest(unittest.TestCase):
+    def setUp(self):
+        os.environ.update(DATA_BUCKET="rro-data", AWS_DEFAULT_REGION=REGION, ENRICH_FUNCTION="x")
+        boto3.client("s3", region_name=REGION).create_bucket(
+            Bucket="rro-data", CreateBucketConfiguration={"LocationConstraint": REGION})
+        sys.path[:0] = ["backend", "backend/functions/api"]
+        sys.modules.pop("app", None)
+        self.app = importlib.import_module("app")
+        self.cid = self.app.S.create_case({"lat": 28.5672, "lon": 77.21, "text": "t"}, actor="public:x")["case_id"]
+        self.app.S.transition(self.cid, "triaged", actor="t")
+
+    def tearDown(self):
+        del sys.path[:2]
+
+    def call(self, *a, **k):
+        return self.app.handler(ev(*a, **k), None)["statusCode"]
+
+    def test_board_needs_a_staff_login(self):
+        self.assertEqual(self.call("GET /cases"), 403)
+        self.assertEqual(self.call("GET /cases", "van-7", "[crew]"), 200)
+
+    def test_crew_claims_for_itself_whatever_the_body_says(self):
+        self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid, {"crew_id": "van-9"})
+        self.assertEqual(self.app.S.get_case(self.cid)["crew_id"], "van-7")
+
+    def test_caretaker_cannot_claim(self):
+        self.assertEqual(self.call("POST /cases/{id}/claim", "care-1", "[caretaker]", self.cid), 403)
+
+    def test_only_the_claiming_van_moves_its_case(self):
+        self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid)
+        self.assertEqual(self.call("POST /cases/{id}/transition", "van-9", "[crew]", self.cid, {"to": "en_route"}), 403)
+        self.assertEqual(self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": "en_route"}), 200)
+
+    def test_crew_cannot_mark_delivered_but_caretaker_can(self):
+        self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid)
+        for to in ("en_route", "picked_up"):
+            self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": to})
+        self.assertEqual(self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": "delivered"}), 403)
+        self.assertEqual(self.call("POST /cases/{id}/transition", "care-1", "[caretaker]", self.cid, {"to": "delivered"}), 200)
+
+    def test_coordinator_can_cancel(self):
+        self.assertEqual(self.call("POST /cases/{id}/transition", "coord-1", "[coordinator]", self.cid, {"to": "cancelled"}), 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

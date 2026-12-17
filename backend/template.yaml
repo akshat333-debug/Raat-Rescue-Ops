@@ -37,9 +37,42 @@ Resources:
         AllowResources: [!Sub "arn:aws:geo-maps:${AWS::Region}::provider/default"]
         AllowReferers: ["http://localhost:5173/*"]  # add the Amplify domain when hosting exists
 
+  UserPool:  # staff logins; spotters (the public) report without one
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: raat-rescue-ops-users
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}  # no self sign-up: the team creates staff logins
+      Policies:
+        PasswordPolicy: {MinimumLength: 10, RequireLowercase: true, RequireNumbers: true, RequireUppercase: false, RequireSymbols: false}
+      DeletionProtection: INACTIVE
+
+  UserPoolClient:  # public browser client, no secret
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: web
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      IdTokenValidity: 12
+      TokenValidityUnits: {IdToken: hours}
+
+  SpotterGroup: {Type: AWS::Cognito::UserPoolGroup, Properties: {GroupName: spotter, UserPoolId: !Ref UserPool}}
+  CrewGroup: {Type: AWS::Cognito::UserPoolGroup, Properties: {GroupName: crew, UserPoolId: !Ref UserPool}}
+  CaretakerGroup: {Type: AWS::Cognito::UserPoolGroup, Properties: {GroupName: caretaker, UserPoolId: !Ref UserPool}}
+  CoordinatorGroup: {Type: AWS::Cognito::UserPoolGroup, Properties: {GroupName: coordinator, UserPoolId: !Ref UserPool}}
+
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      Auth:
+        DefaultAuthorizer: Staff
+        Authorizers:
+          Staff:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+              audience: [!Ref UserPoolClient]
       CorsConfiguration:
         AllowOrigins: ["*"]  # shortcut: lock to the Amplify domain once it exists
         AllowMethods: [GET, POST]
@@ -65,13 +98,13 @@ Resources:
               Action: geo-routes:CalculateRouteMatrix
               Resource: !Sub "arn:aws:geo-routes:${AWS::Region}::provider/default"
       Events:
-        Create: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /cases}}
+        Create: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /cases, Auth: {Authorizer: NONE}}}  # public: spotters
         List: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /cases}}
         Get: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/cases/{id}"}}
         Claim: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/claim"}}
         Transition: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/transition"}}
-        Shelters: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /shelters}}
-        Uploads: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /uploads}}
+        Shelters: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /shelters, Auth: {Authorizer: NONE}}}  # public: spotters
+        Uploads: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /uploads, Auth: {Authorizer: NONE}}}  # public: spotters
         Destination: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/destination"}}
         Route: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/crews/{crew}/route"}}
 
@@ -128,5 +161,9 @@ Outputs:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   DataBucketName:
     Value: !Ref DataBucket
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
   MapKeyName:  # value: aws location describe-key --key-name raat-rescue-ops-map --query Key
     Value: raat-rescue-ops-map

@@ -4,5 +4,6 @@
  {"Effect":"Allow","Action":["iam:CreateRole","iam:DeleteRole","iam:GetRole","iam:TagRole","iam:UntagRole","iam:UpdateAssumeRolePolicy","iam:AttachRolePolicy","iam:DetachRolePolicy","iam:PutRolePolicy","iam:DeleteRolePolicy","iam:GetRolePolicy","iam:PassRole"],"Resource":"arn:aws:iam::*:role/raat-rescue-ops-*"},
  {"Effect":"Allow","Action":["geo:CreateKey","geo:DeleteKey","geo:DescribeKey","geo:UpdateKey","geo:TagResource","geo:UntagResource","geo:ListTagsForResource"],"Resource":"arn:aws:geo:*:*:api-key/raat-rescue-ops-*"},
  {"Effect":"Allow","Action":["geo:ListKeys","geo-maps:GetTile","geo-maps:GetStaticMap"],"Resource":"*"},
+ {"Effect":"Allow","Action":"cognito-idp:*","Resource":"*"},
  {"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::rro-sam-artifacts-*/*"}
 ]}
