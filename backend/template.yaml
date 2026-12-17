@@ -90,10 +90,21 @@ Resources:
         Variables:
           DATA_BUCKET: !Ref DataBucket
           ENRICH_FUNCTION: !Ref EnrichFunction
+          RECHECK_FUNCTION_ARN: !GetAtt RecheckFunction.Arn
+          SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
         - LambdaInvokePolicy: {FunctionName: !Ref EnrichFunction}
         - Statement:
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: "*"
+            - Effect: Allow  # one-time refusal re-checks (D-33)
+              Action: scheduler:CreateSchedule
+              Resource: !Sub "arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/rro-recheck-*"
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !GetAtt SchedulerRole.Arn
             - Effect: Allow
               Action: geo-places:Geocode
               Resource: !Sub "arn:aws:geo-places:${AWS::Region}::provider/default"
@@ -110,6 +121,37 @@ Resources:
         Uploads: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /uploads, Auth: {Authorizer: NONE}}}  # public: spotters
         Destination: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/destination"}}
         Route: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/crews/{crew}/route"}}
+        Audio: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/cases/{id}/audio"}}
+
+  RecheckFunction:  # target of the one-time schedules; puts a refused case back in the queue
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: functions/recheck/app.handler
+      Environment:
+        Variables:
+          DATA_BUCKET: !Ref DataBucket
+      Policies:
+        - S3CrudPolicy: {BucketName: !Ref DataBucket}
+
+  SchedulerRole:  # lets EventBridge Scheduler invoke RecheckFunction, nothing else
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition: {StringEquals: {"aws:SourceAccount": !Ref AWS::AccountId}}
+      Policies:
+        - PolicyName: invoke-recheck
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt RecheckFunction.Arn
 
   AiLayer:  # strands-agents + token generator, built for linux arm64 by deploy.sh into ../.build/ai-layer
     Type: AWS::Serverless::LayerVersion
@@ -141,6 +183,35 @@ Resources:
             - Effect: Allow
               Action: bedrock-mantle:CallWithBearerToken
               Resource: "*"
+
+  CoordinatorFunction:  # propose-only assistant + morning report (D-34); the LLM reads data and writes text only
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: functions/coordinator/app.handler
+      Timeout: 60  # API Gateway answers after 29 s at most; the cron report may take longer
+      MemorySize: 512
+      Layers: [!Ref AiLayer]
+      Environment:
+        Variables:
+          DATA_BUCKET: !Ref DataBucket
+      Policies:
+        - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - Statement:
+            - Effect: Allow
+              Action: bedrock-mantle:CreateInference
+              Resource: !Sub "arn:aws:bedrock-mantle:${AWS::Region}:${AWS::AccountId}:project/*"
+            - Effect: Allow
+              Action: bedrock-mantle:CallWithBearerToken
+              Resource: "*"
+      Events:
+        Agent: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /agent}}
+        MakeReport: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /reports}}
+        LatestReport: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /reports/latest}}
+        Morning:  # 06:00 IST
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(30 0 * * ? *)
 
   SheltersFunction:
     Type: AWS::Serverless::Function

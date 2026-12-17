@@ -31,7 +31,7 @@ CLOSED = ("delivered", "duplicate", "cancelled")
 
 # to_state -> states it may come from (project.md section 5). Claim goes through claim_case.
 ALLOWED_FROM = {
-    "triaged": ("reported", "recheck_scheduled"),
+    "triaged": ("reported", "recheck_scheduled", "claimed", "en_route"),  # from claimed/en_route: coordinator releases it
     "en_route": ("claimed",),
     "picked_up": ("en_route",),
     "delivered": ("picked_up", "rerouted"),
@@ -40,7 +40,7 @@ ALLOWED_FROM = {
     "denied_at_shelter": ("picked_up", "rerouted"),
     "rerouted": ("denied_at_shelter",),
     "duplicate": ("reported", "triaged"),
-    "cancelled": ("reported", "triaged", "claimed", "en_route", "refused"),
+    "cancelled": ("reported", "triaged", "claimed", "en_route", "refused", "recheck_scheduled", "denied_at_shelter"),
 }
 
 
@@ -135,6 +135,11 @@ class CaseStore:
                 if case and case["state"] not in CLOSED:
                     out.append(self._public(case))
         return out
+
+    def all_cases(self):
+        """Every case with its event log (morning report). Same one-GET-per-case shortcut as list_open."""
+        return [case for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=PREFIX)
+                for obj in page.get("Contents", []) if (case := self._read(obj["Key"][len(PREFIX):-len(".json")])[0])]
 
     def create_case(self, report, actor):
         at = now()

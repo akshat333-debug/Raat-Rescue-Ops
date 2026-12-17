@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~20:00 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~17:15 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Team sets test passwords (README) and tries each role. Then Day 3: live updates, caretaker re-route, refusal re-check, coordinator agent.
+**Current focus:** Day 3 built and checked live. Team: set passwords and click through each role; record and label voice notes so the DEV split can be scored. Next: demo script in `docs/`, DEV scoring, Day 4 audits.
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -50,12 +50,13 @@
 - [x] Cognito user pool with groups; login on the web app (D-30): pool, 4 groups, JWT authorizer, role checks with 6 tests, web sign-in with first-login password change. Board without a token gives 401
 
 ## Next: Day 3 (Dec 19)
-- [ ] Live updates: AppSync (fallback: 5 s polling)
-- [ ] Caretaker screen: incoming with ETA; confirm arrival closes the case; "can't take" with reason → auto re-route to backup, denial logged
-- [ ] Refusal flow: reason + blanket; EventBridge Scheduler re-check after 2 h when the minimum is below 10°C (D-21); case returns to the queue
-- [ ] Coordinator screen: map + board; Strands agent with tools (list or filter cases, waiting too long, summarise, propose reassignment); human confirms each action
-- [ ] Morning report Lambda (06:00 cron): counts in code, LLM narrative, shown in app, SES email to verified team addresses
-- [ ] Polly Kajal audio for crew instructions
+- [ ] Live updates: AppSync (fallback: 5 s polling). Kept polling for now (D-34); do only if time is left
+- [x] Caretaker screen: incoming with ETA; confirm arrival closes the case; "can't take" with reason → auto re-route to backup, denial logged (D-32). Checked live
+- [x] Refusal flow: reason + blanket; EventBridge Scheduler re-check after 2 h when the minimum is below 10°C (D-21); case returns to the queue (D-33). Checked live; cold path on a labelled test case
+- [x] Coordinator screen: map + board; Strands agent with tools (list or filter cases, waiting too long, summarise, propose reassignment); human confirms each action (D-34). Agent checked live (18 s)
+- [x] Morning report Lambda (06:00 IST cron + "Make report now"): counts in code, LLM narrative, shown in app (D-34)
+- [ ] SES email of the morning report to verified team addresses (needs the team's OK and verified emails)
+- [x] Polly Kajal audio for crew instructions (D-34): "Hear in Hindi" on the crew's own cases
 - [ ] Score the DEV split (`eval/score_intake.py`) vs the keyword baseline; log in `decisions.md`
 
 ## Next: Day 4 (Dec 20)

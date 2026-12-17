@@ -1,0 +1,82 @@
+"""Coordinator support in plain code: what the agent sees, which of its proposals a human may confirm,
+and the morning counts (D-18, D-34)."""
+import unittest
+from datetime import datetime, timezone
+
+from backend.shared import ops
+
+NOW = datetime(2026, 12, 18, 0, 30, tzinfo=timezone.utc)  # 06:00 IST
+
+
+def case(cid, state, created, updated=None, events=(), **kw):
+    return {"case_id": cid, "state": state, "created_at": created, "updated_at": updated or created,
+            "events": list(events), **kw}
+
+
+class RowsTest(unittest.TestCase):
+    def test_minutes_since_last_change_and_short_fields(self):
+        r = ops.rows([case("a" * 32, "claimed", "2026-12-17T23:00:00+00:00", crew_id="van-7", priority="high",
+                           text="x" * 500)], NOW)[0]
+        self.assertEqual(r["minutes_since_update"], 90)
+        self.assertEqual(r["crew"], "van-7")
+        self.assertLessEqual(len(r["text"]), 120)
+
+
+class ProposalTest(unittest.TestCase):
+    CASES = [case("c1", "claimed", "2026-12-17T20:00:00+00:00"), case("c2", "triaged", "2026-12-17T20:00:00+00:00"),
+             case("c3", "triaged", "2026-12-17T20:05:00+00:00")]
+
+    def test_allowed_proposals_become_api_transitions(self):
+        got = ops.valid_proposals([{"case_id": "c1", "action": "release", "reason": "no move in 2 h"},
+                                   {"case_id": "c2", "action": "duplicate", "of": "c3", "reason": "same spot"}], self.CASES)
+        self.assertEqual([(p["case_id"], p["to"]) for p in got], [("c1", "triaged"), ("c2", "duplicate")])
+
+    def test_drops_unknown_cases_actions_and_illegal_moves(self):
+        got = ops.valid_proposals([{"case_id": "zz", "action": "cancel"}, {"case_id": "c1", "action": "delete"},
+                                   {"case_id": "c1", "action": "duplicate", "of": "c2"},  # claimed cannot be a duplicate
+                                   {"case_id": "c2", "action": "duplicate", "of": "zz"}], self.CASES)
+        self.assertEqual(got, [])
+
+
+class NightCountsTest(unittest.TestCase):
+    SINCE = "2026-12-17T06:30:00+00:00"  # noon IST
+
+    def test_counts_come_from_states_and_events(self):
+        ev = lambda to, at, reason=None: {"to": to, "at": at, **({"reason": reason} if reason else {})}
+        cases = [
+            case("d", "delivered", "2026-12-17T17:00:00+00:00", call_112=True,
+                 events=[ev("claimed", "2026-12-17T17:05:00+00:00"), ev("denied_at_shelter", "2026-12-17T17:30:00+00:00", "full"),
+                         ev("delivered", "2026-12-17T17:40:00+00:00")]),
+            case("r", "recheck_scheduled", "2026-12-17T18:00:00+00:00",
+                 events=[ev("refused", "2026-12-17T18:20:00+00:00", "afraid of theft"), ev("recheck_scheduled", "2026-12-17T18:20:00+00:00")]),
+            case("x", "duplicate", "2026-12-17T19:00:00+00:00"),
+            case("old", "delivered", "2026-12-16T17:00:00+00:00"),  # yesterday: not counted
+        ]
+        c = ops.night_counts(cases, self.SINCE)
+        self.assertEqual((c["reported"], c["delivered"], c["still_open"], c["duplicates"], c["medical"]), (3, 1, 1, 1, 1))
+        self.assertEqual(c["refusals"], {"afraid of theft": 1})
+        self.assertEqual(c["rechecks_scheduled"], 1)
+        self.assertEqual(c["shelter_denials"], {"full": 1})
+        self.assertEqual(c["median_minutes_to_delivery"], 40)
+
+    def test_empty_night(self):
+        c = ops.night_counts([], self.SINCE)
+        self.assertEqual((c["reported"], c["median_minutes_to_delivery"]), (0, None))
+
+
+class CrewInstructionTest(unittest.TestCase):
+    def test_says_who_where_and_the_shelter_with_backup(self):
+        t = ops.crew_instruction({"count": 2, "flags": ["elderly", "sick"], "landmark": "AIIMS gate 2",
+                                  "destination": {"name": "Sarai Kale Khan", "road_minutes": 7.6},
+                                  "backup": {"name": "Lodhi Road", "road_minutes": 9.1}})
+        for part in ("2 लोग", "बुज़ुर्ग", "बीमार", "AIIMS gate 2", "Sarai Kale Khan", "8 मिनट", "Lodhi Road"):
+            self.assertIn(part, t)
+
+    def test_works_before_enrichment_or_destination(self):
+        t = ops.crew_instruction({"text": "ISBT ke paas"})
+        self.assertIn("ISBT ke paas", t)
+        self.assertNotIn("None", t)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -68,8 +68,18 @@ class RolesTest(unittest.TestCase):
 
     def test_coordinator_can_cancel_a_refused_case(self):
         self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid)
+        self.app.S.enrich(self.cid, {"min_temp_c": 12.0}, actor="t")  # mild night: no re-check scheduled
         self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": "refused"})
         self.assertEqual(self.call("POST /cases/{id}/transition", "coord-1", "[coordinator]", self.cid, {"to": "cancelled"}), 200)
+
+    def test_duplicate_must_point_at_another_open_case(self):
+        other = self.app.S.create_case({"lat": 28.5672, "lon": 77.21, "text": "t2"}, actor="public:x")["case_id"]
+        dup = lambda cid, of: self.call("POST /cases/{id}/transition", "coord-1", "[coordinator]", cid, {"to": "duplicate", "of": of})
+        self.assertEqual(dup(self.cid, None), 400)
+        self.assertEqual(dup(self.cid, self.cid), 400)
+        self.assertEqual(dup(self.cid, other), 200)
+        self.assertEqual(dup(other, self.cid), 400)  # the case it would point at is already closed
+        self.assertIn(other, [e.get("reason", "") for e in self.app.S.history(self.cid)][-1])
 
     def test_report_from_outside_delhi_is_refused_with_a_hint(self):
         r = self.app.handler(ev("POST /cases", body={"lat": 22.72, "lon": 75.86, "text": "t"}), None)  # Indore

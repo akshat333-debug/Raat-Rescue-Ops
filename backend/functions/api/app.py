@@ -8,7 +8,9 @@ GET  /shelters                   all shelters with latest reported spare beds
 POST /uploads                    {"kind": photo|audio, "content_type"} -> presigned S3 POST for the browser
 POST /cases/{id}/destination     pick shelter + backup by rules on real road times; saved on the case
 POST /crews/{crew}/route         {"lat", "lon", "seats"} -> pickup order for this van's claimed cases
+GET  /cases/{id}/audio           Hindi voice instruction for the crew (Polly Kajal), text built in code
 """
+import base64
 import json
 import os
 import re
@@ -18,7 +20,7 @@ import boto3
 
 from datetime import datetime, timedelta, timezone
 
-from shared import geo, roads, rules, store
+from shared import geo, ops, roads, rules, store
 
 BUCKET = os.environ["DATA_BUCKET"]
 S3 = boto3.client("s3")
@@ -26,6 +28,8 @@ S = store.CaseStore(S3, BUCKET)
 PLACES = boto3.client("geo-places")
 LAMBDA = boto3.client("lambda")
 ROUTES = boto3.client("geo-routes")
+SCHEDULER = boto3.client("scheduler")
+POLLY = boto3.client("polly")
 NEAREST = 8  # shelters sent to the route matrix after a straight-line pre-filter
 IST = timezone(timedelta(hours=5, minutes=30))
 UPLOAD_TYPES = {
@@ -147,12 +151,11 @@ def _shelters():
     return list(json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read()).values())
 
 
-def _destination(cid, actor):
-    case = S.get_case(cid)
-    if case is None:
-        return None
+def _pick(case):
+    """{"destination", "backup"} by the rules on real road times, skipping shelters that already said no."""
     purposes = {p for tier in rules.suitable_purposes(case) for p in tier}
-    near = sorted((s for s in _shelters() if s.get("purpose") in purposes),
+    denied = {d["shelter_id"] for d in case.get("denied_shelters", [])}
+    near = sorted((s for s in _shelters() if s.get("purpose") in purposes and s["shelter_id"] not in denied),
                   key=lambda s: rules.metres(case["lat"], case["lon"], s["lat"], s["lon"]))[:NEAREST]
     if not near:
         raise ValueError("no suitable shelter found")
@@ -163,8 +166,30 @@ def _destination(cid, actor):
     pick = lambda sid: sid and {**{k: v for k, v in next(s for s in near if s["shelter_id"] == sid).items()
                                     if k in ("shelter_id", "name", "purpose", "spare_beds", "night_date", "lat", "lon")},
                                 "road_minutes": road[sid]}
-    S.enrich(cid, {"destination": pick(primary), "backup": pick(backup)}, actor=actor)
     return {"destination": pick(primary), "backup": pick(backup)}
+
+
+def _destination(cid, actor):
+    case = S.get_case(cid)
+    if case is None:
+        return None
+    out = _pick(case)
+    S.enrich(cid, out, actor=actor)
+    return out
+
+
+def _reroute(cid, reason):
+    """After a shelter says no (D-32): log which shelter and why, then send the case to the next suitable one.
+    If none is left the case stays denied_at_shelter for the coordinator."""
+    case = S.get_case(cid)
+    dest = case.get("destination")
+    denied = case.get("denied_shelters", []) + ([{"shelter_id": dest["shelter_id"], "reason": reason}] if dest else [])
+    try:
+        nxt = _pick({**case, "denied_shelters": denied})
+    except ValueError:
+        nxt = {"destination": None, "backup": None}
+    S.enrich(cid, {"denied_shelters": denied, **nxt}, actor="rules")
+    return S.transition(cid, "rerouted", actor="rules") if nxt["destination"] else S.get_case(cid)
 
 
 def _route(crew, body):
@@ -180,6 +205,24 @@ def _route(crew, body):
     idx = {c["case_id"]: i + 1 for i, c in enumerate(mine)}
     path = [0] + [idx[i] for i in order]
     return {"order": order, "left_for_another_van": left, "minutes": round(sum(m[a][b] for a, b in zip(path, path[1:])), 1)}
+
+
+def _after_refusal(cid, blanket):
+    """Log the blanket; on a cold night schedule a one-time re-check that puts the case back in the queue (D-21, D-33).
+    The schedule is made first: if the state change then fails, the re-check finds the case moved and does nothing."""
+    S.enrich(cid, {"blanket_given": bool(blanket)}, actor="rules")
+    case = S.get_case(cid)
+    when = rules.recheck_at(case.get("min_temp_c"), datetime.now(timezone.utc))
+    if when is None:
+        return case
+    SCHEDULER.create_schedule(
+        Name=f"rro-recheck-{cid}-{int(when.timestamp())}", GroupName="default",
+        ScheduleExpression=f"at({when.strftime('%Y-%m-%dT%H:%M:%S')})", ScheduleExpressionTimezone="UTC",
+        FlexibleTimeWindow={"Mode": "OFF"}, ActionAfterCompletion="DELETE",
+        Target={"Arn": os.environ["RECHECK_FUNCTION_ARN"], "RoleArn": os.environ["SCHEDULER_ROLE_ARN"],
+                "Input": json.dumps({"case_id": cid})})
+    return S.transition(cid, "recheck_scheduled", actor="rules",
+                        reason=f"re-check at {when.astimezone(IST).strftime('%H:%M')} IST")
 
 
 def handler(event, context):
@@ -207,6 +250,16 @@ def handler(event, context):
             if "coordinator" not in groups and crew != user:
                 raise Forbidden("crews can only plan their own route")
             return _resp(200, _route(crew, body))
+        if route == "GET /cases/{id}/audio":
+            _require(groups, "crew")
+            _own_case(cid, user, groups)
+            case = S.get_case(cid)
+            if not case:
+                return _resp(404, {"error": "not found"})
+            text = ops.crew_instruction(case)
+            mp3 = POLLY.synthesize_speech(Text=text, VoiceId="Kajal", Engine="neural", LanguageCode="hi-IN",
+                                          OutputFormat="mp3")["AudioStream"].read()
+            return _resp(200, {"text": text, "mp3_base64": base64.b64encode(mp3).decode()})
         if route == "POST /uploads":
             return _resp(200, _upload(body))
         if route == "GET /shelters":
@@ -226,9 +279,20 @@ def handler(event, context):
             return _resp(200, S.claim_case(cid, crew_id=crew[:64]))
         if route == "POST /cases/{id}/transition":
             _check_move(cid, str(body.get("to", "")), user, groups)
-            reason = body.get("reason")
-            return _resp(200, S.transition(cid, str(body.get("to", "")), actor=actor,
-                                           reason=str(reason)[:200] if reason else None))
+            to, reason = str(body.get("to", "")), body.get("reason")
+            reason = str(reason)[:200] if reason else None
+            if to == "duplicate":  # must point at another case that stays open, so the people are never lost
+                of = body.get("of")
+                target = S.get_case(of) if isinstance(of, str) and of != cid else None
+                if not target or target["state"] in store.CLOSED:
+                    raise ValueError("duplicate needs `of`: another open case")
+                reason = f"same as {of}. {reason or ''}".strip()[:200]
+            out = S.transition(cid, to, actor=actor, reason=reason)
+            if to == "denied_at_shelter":
+                out = _reroute(cid, reason)
+            if to == "refused":
+                out = _after_refusal(cid, body.get("blanket"))
+            return _resp(200, out)
         return _resp(404, {"error": f"no route {route}"})
     except ValueError as e:  # includes json.JSONDecodeError
         return _resp(400, {"error": str(e)})

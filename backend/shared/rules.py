@@ -1,6 +1,6 @@
 """Plain-code rules. The LLM only extracts fields; every decision here is deterministic (D-18)."""
 import math
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 MEDICAL = {"sick", "injured"}
 VULNERABLE = {"elderly", "child", "intoxicated"}
@@ -35,15 +35,17 @@ def _compatible(a, b):
 
 
 def duplicate_suggestions(new, open_cases):
-    """case_ids of open cases that may be the same people as `new`, nearest first (D-22). Never merges."""
+    """case_ids of earlier open cases that may be the same people as `new`, nearest first (D-22). Never merges."""
     t = datetime.fromisoformat(new["created_at"])
     hits = []
     for c in open_cases:
         if c["case_id"] == new["case_id"] or c["state"] in CLOSED:
             continue
         d = metres(new["lat"], new["lon"], c["lat"], c["lon"])
-        dt = abs((t - datetime.fromisoformat(c["created_at"])).total_seconds())
-        if d <= DUP_METRES and dt <= DUP_SECONDS and _compatible(new.get("count"), c.get("count")) \
+        dt = (t - datetime.fromisoformat(c["created_at"])).total_seconds()
+        # earlier reports only (ties by id), so two reports never point at each other
+        earlier = dt > 0 or (dt == 0 and c["case_id"] < new["case_id"])
+        if d <= DUP_METRES and earlier and dt <= DUP_SECONDS and _compatible(new.get("count"), c.get("count")) \
                 and _compatible(new.get("gender"), c.get("gender")):
             hits.append((d, c["case_id"]))
     return [cid for _, cid in sorted(hits)]
@@ -117,3 +119,14 @@ def order_stops(ids, minutes, counts, seats):
                 if _path_minutes(cand, minutes) < _path_minutes(route, minutes):
                     route, improved = cand, True
     return [ids[j - 1] for j in route[1:]], [ids[j - 1] for j in sorted(left)]
+
+
+RECHECK_BELOW_C = 10  # D-21
+RECHECK_AFTER = timedelta(hours=2)  # D-21
+
+
+def recheck_at(min_temp_c, refused_at):
+    """When to look again at someone who refused to move, or None. Unknown forecast counts as cold (D-21)."""
+    if min_temp_c is None or min_temp_c < RECHECK_BELOW_C:
+        return refused_at + RECHECK_AFTER
+    return None

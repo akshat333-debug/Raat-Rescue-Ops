@@ -1,0 +1,87 @@
+"""Coordinator support in plain code (D-18, D-34): the case view the agent reads, the check that turns its
+proposals into allowed state changes, and the morning report counts. The agent decides nothing itself."""
+from collections import Counter
+from datetime import datetime
+from statistics import median
+
+try:
+    from . import store
+except ImportError:  # Lambda imports shared.* as top-level
+    from shared import store
+
+ACTIONS = {"release": "triaged", "cancel": "cancelled", "duplicate": "duplicate"}  # proposal -> target state
+
+
+def rows(cases, now):
+    """Compact open-case rows for the agent."""
+    out = []
+    for c in cases:
+        out.append({"case_id": c["case_id"], "state": c["state"], "priority": c.get("priority"),
+                    "crew": c.get("crew_id"), "flags": c.get("flags", []), "count": c.get("count"),
+                    "text": (c.get("text") or c.get("transcript") or "")[:120],
+                    "destination": (c.get("destination") or {}).get("name"),
+                    "duplicate_of": c.get("duplicate_of", []),
+                    "minutes_since_update": int((now - datetime.fromisoformat(c["updated_at"])).total_seconds() // 60)})
+    return out
+
+
+def valid_proposals(proposals, cases):
+    """Keep only proposals a coordinator could actually carry out now; each gets the API transition it maps to."""
+    by_id = {c["case_id"]: c for c in cases}
+    out = []
+    for p in proposals:
+        c, to = by_id.get(p.get("case_id")), ACTIONS.get(p.get("action"))
+        if not c or not to or c["state"] not in store.ALLOWED_FROM[to]:
+            continue
+        if to == "duplicate" and (p.get("of") not in by_id or p.get("of") == c["case_id"]):
+            continue
+        out.append({"case_id": c["case_id"], "action": p["action"], "to": to, "reason": str(p.get("reason") or "")[:200],
+                    **({"of": p["of"]} if to == "duplicate" else {})})
+    return out
+
+
+def night_counts(cases, since):
+    """Counts for the morning report over cases reported at or after `since` (ISO time). Every number is code."""
+    night = [c for c in cases if c["created_at"] >= since]
+    refusals, denials, to_delivery = Counter(), Counter(), []
+    for c in night:
+        for e in c.get("events", []):
+            if e["to"] == "refused":
+                refusals[e.get("reason") or "no reason given"] += 1
+            if e["to"] == "denied_at_shelter":
+                denials[e.get("reason") or "no reason given"] += 1
+            if e["to"] == "delivered":
+                dt = datetime.fromisoformat(e["at"]) - datetime.fromisoformat(c["created_at"])
+                to_delivery.append(round(dt.total_seconds() / 60))
+    states = Counter(c["state"] for c in night)
+    return {
+        "reported": len(night), "delivered": states["delivered"], "cancelled": states["cancelled"],
+        "duplicates": states["duplicate"], "still_open": len(night) - sum(states[s] for s in store.CLOSED),
+        "medical": sum(1 for c in night if c.get("call_112")),
+        "refusals": dict(refusals), "shelter_denials": dict(denials),
+        "rechecks_scheduled": sum(1 for c in night for e in c.get("events", []) if e["to"] == "recheck_scheduled"),
+        "median_minutes_to_delivery": median(to_delivery) if to_delivery else None,
+    }
+
+
+HINDI_FLAGS = {"elderly": "बुज़ुर्ग", "child": "बच्चा", "sick": "बीमार", "injured": "घायल", "intoxicated": "नशे में"}
+
+
+def crew_instruction(case):
+    """Short Hindi instruction for the van crew, built from case fields (read aloud by Polly)."""
+    parts = ["अगला केस।"]
+    if case.get("count"):
+        parts.append(f"{case['count']} {'व्यक्ति' if case['count'] == 1 else 'लोग'}।")
+    flags = [HINDI_FLAGS[f] for f in case.get("flags", []) if f in HINDI_FLAGS]
+    if flags:
+        parts.append(", ".join(flags) + "।")
+    where = case.get("landmark") or case.get("text") or case.get("transcript")
+    if where:
+        parts.append(f"जगह: {where[:150]}।")
+    for label, key in (("ले जाना है", "destination"), ("बैकअप", "backup")):
+        s = case.get(key)
+        if s:
+            parts.append(f"{label}: {s['name']}, सड़क से {round(s['road_minutes'])} मिनट।")
+    if case.get("call_112"):
+        parts.append("मेडिकल केस है, पहले 112 पर कॉल करें।")
+    return " ".join(parts)

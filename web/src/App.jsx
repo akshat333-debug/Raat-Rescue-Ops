@@ -5,7 +5,9 @@ import CaseMap from './CaseMap'
 
 const ROLES = ['spotter', 'crew', 'caretaker', 'coordinator']
 // next step a crew can take from each state (rules live in backend/shared/store.py)
-const CREW_NEXT = { claimed: ['en_route', 'refused'], en_route: ['picked_up', 'refused'] }
+const CREW_NEXT = { claimed: ['en_route'], en_route: ['picked_up'] }
+const REFUSAL_REASONS = ['afraid of theft', 'fights or safety at shelter', 'wants to stay with belongings', 'shelter was full before', 'other']
+const DENIAL_REASONS = ['full', 'no ID / Aadhaar', 'needs hospital, not shelter', 'other']
 
 function useCases() {
   const [cases, setCases] = useState([])
@@ -127,6 +129,11 @@ function CaseList({ cases, actions }) {
               {c.transcript && c.text && <> · heard: {c.transcript}</>}
             </div>
           )}
+          {c.denied_shelters?.length > 0 && (
+            <div className="muted">Shelters that said no: {c.denied_shelters.map((d) => d.reason).join(', ')}
+              {!c.destination && ' · no other suitable shelter: coordinator to decide'}</div>
+          )}
+          {c.state === 'recheck_scheduled' && <div className="muted">Refused; back in the queue after the 2 h re-check.</div>}
           {c.destination && (
             <div>
               Take to <strong>{c.destination.name}</strong> ({c.destination.road_minutes} min, {c.destination.spare_beds ?? '?'} spare
@@ -142,6 +149,83 @@ function CaseList({ cases, actions }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+// a button that opens a reason picker (and, for refusals, a blanket checkbox) before sending
+function WithReason({ label, reasons, blanket, onSend }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState(reasons[0])
+  const [gave, setGave] = useState(false)
+  if (!open) return <button onClick={() => setOpen(true)}>{label}</button>
+  return (
+    <span className="reason">
+      <select aria-label={`${label} reason`} value={reason} onChange={(e) => setReason(e.target.value)}>
+        {reasons.map((r) => <option key={r}>{r}</option>)}
+      </select>
+      {blanket && <label><input type="checkbox" checked={gave} onChange={(e) => setGave(e.target.checked)} /> blanket given</label>}
+      <button onClick={() => { setOpen(false); onSend({ reason, ...(blanket && { blanket: gave }) }) }}>Send</button>
+      <button onClick={() => setOpen(false)}>Back</button>
+    </span>
+  )
+}
+
+function Hear({ caseId, onError }) {
+  const [busy, setBusy] = useState(false)
+  function play() {
+    setBusy(true)
+    api(`/cases/${caseId}/audio`)
+      .then((r) => new Audio(`data:audio/mpeg;base64,${r.mp3_base64}`).play(), (e) => onError(e.message))
+      .finally(() => setBusy(false))
+  }
+  return <button onClick={play} disabled={busy}>{busy ? '…' : 'Hear in Hindi'}</button>
+}
+
+// coordinator assistant: it can only propose; each proposal runs only when the coordinator clicks Confirm (D-18)
+function Assistant({ act }) {
+  const [q, setQ] = useState('Which cases need attention right now?')
+  const [out, setOut] = useState(null)
+  const [busy, setBusy] = useState(false)
+  async function ask(e) {
+    e.preventDefault()
+    setBusy(true)
+    setOut(await api('/agent', { method: 'POST', body: { question: q } }).catch((err) => ({ answer: err.message, proposals: [] })))
+    setBusy(false)
+  }
+  const confirm = (p) => act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of })
+    .then(() => setOut((o) => ({ ...o, proposals: o.proposals.filter((x) => x !== p) })))
+  return (
+    <form onSubmit={ask} className="assistant">
+      <label htmlFor="q">Ask the assistant (it suggests; you decide)</label>
+      <input id="q" value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} />
+      <button disabled={busy || !q.trim()}>{busy ? 'Thinking…' : 'Ask'}</button>
+      {out && <p className="answer">{out.answer}</p>}
+      {out?.proposals.map((p) => (
+        <p key={p.case_id + p.to} className="note">
+          Suggest: {p.action} #{p.case_id.slice(0, 6)}{p.of && ` (same as #${p.of.slice(0, 6)})`}: {p.reason}{' '}
+          <button type="button" onClick={() => confirm(p)}>Confirm</button>
+        </p>
+      ))}
+    </form>
+  )
+}
+
+function MorningReport() {
+  const [r, setR] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { api('/reports/latest').then(setR, () => setR(null)) }, [])
+  const make = () => {
+    setBusy(true)
+    api('/reports', { method: 'POST' }).then(setR, (e) => setR({ narrative: e.message })).finally(() => setBusy(false))
+  }
+  return (
+    <section className="report">
+      <h2>Morning report {r?.night_of && <span className="muted">(night of {r.night_of})</span>}</h2>
+      {r ? <p>{r.narrative}</p> : <p className="muted">No report yet. It is made at 06:00 IST.</p>}
+      {r?.counts && <p className="muted">Counts (from code): {Object.entries(r.counts)
+        .map(([k, v]) => `${k.replaceAll('_', ' ')} ${typeof v === 'object' && v ? JSON.stringify(v) : v}`).join(' · ')}</p>}
+      <button onClick={make} disabled={busy}>{busy ? 'Making…' : 'Make report now'}</button>
+    </section>
   )
 }
 
@@ -197,20 +281,33 @@ function Board({ role, user }) {
     if (role === 'crew') {
       if (['reported', 'triaged'].includes(c.state))
         return <button onClick={() => claim(c)}>Claim</button>
-      if (c.crew_id !== crew) return null
-      return (CREW_NEXT[c.state] || []).map((to) => (
-        <button key={to} onClick={() => act(`/cases/${c.case_id}/transition`, { to })}>{to.replace('_', ' ')}</button>
-      ))
+      if (c.crew_id !== crew || !CREW_NEXT[c.state]) return null
+      return (
+        <>
+          {CREW_NEXT[c.state].map((to) => (
+            <button key={to} onClick={() => act(`/cases/${c.case_id}/transition`, { to })}>{to.replace('_', ' ')}</button>
+          ))}
+          <WithReason label="Refused to come" reasons={REFUSAL_REASONS} blanket
+            onSend={(b) => act(`/cases/${c.case_id}/transition`, { to: 'refused', ...b })} />
+          <Hear caseId={c.case_id} onError={setError} />
+        </>
+      )
     }
-    if (role === 'caretaker' && c.state === 'picked_up')
-      return <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'delivered' })}>Confirm arrival</button>
-    if (role === 'coordinator' && c.state === 'refused')
+    if (role === 'caretaker' && ['picked_up', 'rerouted'].includes(c.state))
+      return (
+        <>
+          <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'delivered' })}>Confirm arrival</button>
+          <WithReason label="Can't take" reasons={DENIAL_REASONS}
+            onSend={(b) => act(`/cases/${c.case_id}/transition`, { to: 'denied_at_shelter', ...b })} />
+        </>
+      )
+    if (role === 'coordinator' && ['refused', 'recheck_scheduled', 'denied_at_shelter'].includes(c.state))
       return <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'cancelled' })}>Cancel</button>
     if (role === 'coordinator' && ['reported', 'triaged'].includes(c.state))
       return (
         <>
           {c.duplicate_of?.[0] && (
-            <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'duplicate', reason: `same as ${c.duplicate_of[0]}` })}>
+            <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'duplicate', of: c.duplicate_of[0] })}>
               Confirm duplicate of #{c.duplicate_of[0].slice(0, 6)}
             </button>
           )}
@@ -234,6 +331,7 @@ function Board({ role, user }) {
         </p>
       )}
       {error && <p role="alert" className="error">{error}</p>}
+      {role === 'coordinator' && <><Assistant act={act} /><MorningReport /></>}
       {['crew', 'coordinator'].includes(role) && <CaseMap cases={cases} />}
       <CaseList cases={cases} actions={actions} />
     </>

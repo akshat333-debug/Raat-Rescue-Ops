@@ -1,5 +1,7 @@
 import unittest
 
+from datetime import datetime, timezone
+
 from backend.shared import rules
 
 
@@ -38,6 +40,10 @@ NEW = case("new", 28.56720, 77.21000, "2026-12-17T22:00:00+05:30")
 
 
 class DuplicateTest(unittest.TestCase):
+    def test_only_earlier_reports_are_suggested_so_two_reports_never_point_at_each_other(self):
+        later = case("later", 28.56720, 77.21000, "2026-12-17T22:30:00+05:30")
+        self.assertEqual(rules.duplicate_suggestions(NEW, [later]), [])
+
     def test_same_person_reported_100m_away_an_hour_earlier_is_suggested(self):
         old = case("old", 28.56810, 77.21000, "2026-12-17T21:00:00+05:30")  # about 100 m north
         self.assertEqual(rules.duplicate_suggestions(NEW, [old]), ["old"])
@@ -148,6 +154,20 @@ class RouteTest(unittest.TestCase):
 
     def test_no_stops(self):
         self.assertEqual(rules.order_stops([], [[0]], [], seats=6), ([], []))
+
+
+
+class RecheckTest(unittest.TestCase):  # D-21: below 10 C tonight, look again 2 hours after a refusal
+    T = datetime(2026, 12, 17, 18, 0, tzinfo=timezone.utc)
+
+    def test_cold_night_rechecks_two_hours_later(self):
+        self.assertEqual(rules.recheck_at(8.0, self.T), datetime(2026, 12, 17, 20, 0, tzinfo=timezone.utc))
+
+    def test_mild_night_has_no_recheck(self):
+        self.assertIsNone(rules.recheck_at(10.0, self.T))
+
+    def test_unknown_forecast_rechecks_to_be_safe(self):
+        self.assertIsNotNone(rules.recheck_at(None, self.T))
 
 
 if __name__ == "__main__":
