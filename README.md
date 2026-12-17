@@ -18,7 +18,15 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 - **AWS:** Lambda, API Gateway, Cognito, S3, Bedrock (via Strands Agents), Transcribe, Polly, Amazon Location, EventBridge Scheduler and cron, SAM. Diagram: [`docs/architecture.md`](docs/architecture.md).
 - **Safety:** the AI extracts fields and writes text. Priority, shelter choice, timers and every state change are plain code with an audit log. Medical cases show "Call 112 / 102"; we never replace emergency services.
 - **Honesty:** every case in the demo is staged by the team. Shelter data, road times, forecasts and all AWS calls are real.
-- **Try it:** [`docs/demo-script.md`](docs/demo-script.md).
+- **Try it:** open the live app. *Report* needs no login. For the staff screens, sign in on the *Van*, *Shelter* or *Control room* tab:
+
+  | Screen | Username | Password |
+  |---|---|---|
+  | Van | `van-7` | <!-- demo-password -->`(not set yet)` |
+  | Shelter | `caretaker-1` | same |
+  | Control room (sees every screen) | `coordinator-1` | same |
+
+  These are shared demo accounts on the live system, so you may see other judges' test cases. Every case is staged. A full walk-through is in [`docs/demo-script.md`](docs/demo-script.md).
 
 ## Docs
 - [`project.md`](project.md): problem, evidence, product, architecture, evaluation plan
@@ -59,10 +67,7 @@ npm run dev
 All demo cases are staged by the team. No real homeless people's photos or data are used. Raw DUSIB HTML is not committed because it lists staff phone numbers.
 
 ## Staff logins (Cognito)
-Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. Set a password yourself (10+ chars, a number and a lowercase letter):
-```
-aws cognito-idp admin-set-user-password --region ap-southeast-2 --user-pool-id <UserPoolId output> --username van-7 --password '<your password>' --permanent
-```
+Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backend/demo-logins.sh` sets one shared password on the first three (typed hidden, never on the command line) and fills it into the table above. After judging, run it again with a new password and answer `n` to publishing, which locks judges out.
 `web/.env.local` needs `VITE_COGNITO_CLIENT_ID` (the `UserPoolClientId` output).
 
 ## Known limits (honest list)

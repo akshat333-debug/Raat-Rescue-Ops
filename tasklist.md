@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 18, 2026, ~00:40 IST by Akshat's Claude session.
+**Last updated:** Dec 18, 2026, ~01:00 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Current focus:** Day 3 built; demo script, architecture doc and judges README written (D-35). Team: set passwords and run `docs/demo-script.md`; record and label voice notes so DEV/TEST can be scored. Biggest open gap: no intake accuracy number yet.
 
@@ -76,7 +76,8 @@
 - [ ] Record the 3-minute video (shows AWS; staged cases labelled) → YouTube
 - [x] Check spend ($0.00) and leftover resources (none) (D-42)
 - [x] Secrets scan of full git history before the public flip: clean (D-42)
-- [ ] Decide how judges see staff screens (shared demo logins or video only)
+- [x] Judges get shared demo logins in the README (D-43)
+- [ ] Team: run `backend/demo-logins.sh` (sets the password, fills the README, pushes)
 - [ ] Make the repo public before Dec 20 8 AM; submit
 
 ## Team admin
