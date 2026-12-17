@@ -1,1 +1,41 @@
 id,speaker,setting,transcript,count,gender,age_group,flags,landmark,landmark_lat,landmark_lon
+v01,,,,1,male,elderly,elderly,AIIMS,28.5645425,77.2099653
+v02,,,,3,mixed,child,child,Nizamuddin station,28.5864131,77.2529822
+v03,,,,1,male,adult,intoxicated,ISBT Kashmere Gate,28.6686963,77.2304228
+v04,,,,1,female,elderly,elderly;sick,Jama Masjid,28.6506822,77.232961
+v05,,,,2,male,adult,injured,"Hanuman Mandir, Connaught Place",28.6304235,77.214008
+v06,,,,1,female,child,child,New Delhi railway station,28.6402816,77.2204103
+v07,,,,4,male,adult,,Moolchand flyover,28.566845,77.2355685
+v08,,,,1,unknown,unknown,injured,Sarai Kale Khan bus stand,28.5850376,77.2587598
+v09,,,,2,mixed,elderly,elderly;sick,Kalkaji Mandir,28.5497752,77.2606671
+v10,,,,1,male,child,child,Rajiv Chowk metro,28.6317695,77.2193804
+v11,,,,1,male,adult,injured,,,
+v12,,,,2,mixed,adult,intoxicated,Lajpat Nagar central market,28.5691345,77.2416245
+v13,,,,1,male,elderly,elderly;sick,Safdarjung hospital gate,28.5697575,77.2046091
+v14,,,,5,mixed,child,child,Yamuna Bank metro,28.6232554,77.2678697
+v15,,,,1,female,elderly,elderly,Dhaula Kuan bus stop,28.5918719,77.1617158
+v16,,,,1,male,adult,sick,Lal Qila metro station,28.6575019,77.2367089
+v17,,,,,unknown,unknown,,Old Delhi railway station,28.660932,77.2276494
+v18,,,,2,female,child,child,Bangla Sahib gurudwara gate,28.625421,77.2095761
+v19,,,,2,female,elderly,elderly,Okhla Mandi,28.5582467,77.2628428
+v20,,,,3,male,child,child;intoxicated,Jama Masjid,28.6506822,77.232961
+v21,,,,1,male,adult,intoxicated;injured,ITO crossing,28.6281909,77.2410437
+v22,,,,1,male,elderly,elderly;injured,Anand Vihar ISBT,28.648984,77.3182876
+v23,,,,1,female,adult,sick,,,
+v24,,,,2,male,adult,,Azadpur Mandi,28.7218928,77.1649222
+v25,,,,2,male,child,elderly;child,Daryaganj,28.64609,77.243048
+v26,,,,1,male,adult,,Ramakrishna Ashram Marg metro,28.6391131,77.208242
+v27,,,,2,female,adult,sick;elderly,Old Delhi railway station,28.660932,77.2276494
+v28,,,,3,unknown,child,child,Lodhi Garden,28.5962998,77.2215497
+v29,,,,1,male,adult,intoxicated;injured,Rajouri Garden metro,28.6490563,77.1227198
+v30,,,,1,female,elderly,elderly,Mayur Vihar phase 1 metro,28.6034055,77.2901929
+v31,,,,1,male,adult,sick,Tilak Nagar chowk,28.6365265,77.096482
+v32,,,,2,unknown,unknown,,Kashmere Gate metro,28.6676254,77.2280795
+v33,,,,1,male,elderly,elderly;injured,"Hanuman Mandir, Yamuna Bazar",28.6620047,77.2393813
+v34,,,,3,mixed,child,child;sick,Sarai Kale Khan,28.5891891,77.2580654
+v35,,,,1,male,adult,,,,
+v36,,,,2,mixed,adult,,India Gate,28.6129332,77.2294928
+v37,,,,1,female,elderly,elderly;sick,Nehru Place,28.5492574,77.2529526
+v38,,,,1,male,adult,injured,Connaught Place A block,28.6329202,77.2178732
+v39,,,,2,mixed,child,child,ISBT Kashmere Gate,28.6686963,77.2304228
+v40,,,,1,male,elderly,elderly;intoxicated,Chawri Bazar metro,28.6499269,77.2297876

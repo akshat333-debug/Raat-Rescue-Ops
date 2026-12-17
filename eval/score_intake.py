@@ -1,11 +1,12 @@
 """Score an intake extractor against the hand labels (D-20, project.md section 6).
 
-    python3 eval/score_intake.py dev baseline      # keyword rules (eval/baseline.py)
-    python3 eval/score_intake.py dev llm           # the deployed extractor (Bedrock), needs AWS login
-    python3 eval/score_intake.py test llm          # TEST: run once, on Day 4, and log the result
+    RRO_BUCKET=<DataBucketName> python3 eval/score_intake.py dev baseline   # keyword rules (eval/baseline.py)
+    RRO_BUCKET=<DataBucketName> python3 eval/score_intake.py dev llm        # the deployed extractor (Bedrock)
+    RRO_BUCKET=<DataBucketName> python3 eval/score_intake.py test llm       # TEST: run once, on Day 4, log it
 
-Input is the labelled transcript, so this measures extraction only, not Transcribe.
-shortcut: no speech-to-text in the loop; add Transcribe on eval/audio if time allows and report both numbers.
+Input is the recording eval/audio/<id>.*, turned into text by Amazon Transcribe (hi-IN) exactly as the live
+app does, so the number covers speech-to-text plus extraction. Transcripts are cached in eval/asr/ (gitignored)
+so baseline and llm read the same text. Needs an AWS login.
 """
 import csv, json, os, sys
 
@@ -59,6 +60,35 @@ def _extractor(name):
     return lambda text: extract(text, model).model_dump()
 
 
+def _speech_to_text(nid):
+    """Transcribe eval/audio/<nid>.* once (hi-IN, same as the live enrichment) and cache the text."""
+    import glob, time, uuid
+    import boto3
+    cache = os.path.join(HERE, "asr", f"{nid}.txt")
+    if os.path.exists(cache):
+        return open(cache).read()
+    files = glob.glob(os.path.join(HERE, "audio", f"{nid}.*"))
+    if not files:
+        raise FileNotFoundError(f"no recording eval/audio/{nid}.*")
+    bucket, key = os.environ["RRO_BUCKET"], f"eval/{os.path.basename(files[0])}"
+    s3, tr = boto3.client("s3", region_name="ap-southeast-2"), boto3.client("transcribe", region_name="ap-southeast-2")
+    s3.upload_file(files[0], bucket, key)
+    job = f"rro-eval-{nid}-{uuid.uuid4().hex[:8]}"
+    tr.start_transcription_job(TranscriptionJobName=job, LanguageCode="hi-IN", Media={"MediaFileUri": f"s3://{bucket}/{key}"},
+                               OutputBucketName=bucket, OutputKey=f"transcripts/{job}.json")
+    for _ in range(60):
+        status = tr.get_transcription_job(TranscriptionJobName=job)["TranscriptionJob"]["TranscriptionJobStatus"]
+        if status == "COMPLETED":
+            text = json.loads(s3.get_object(Bucket=bucket, Key=f"transcripts/{job}.json")["Body"].read())["results"]["transcripts"][0]["transcript"]
+            os.makedirs(os.path.dirname(cache), exist_ok=True)
+            open(cache, "w").write(text)
+            return text
+        if status == "FAILED":
+            raise RuntimeError(f"transcription {job} failed")
+        time.sleep(3)
+    raise TimeoutError(f"transcription {job} still running")
+
+
 def main(split, name):
     ids = set(json.load(open(os.path.join(HERE, "split.json")))[split])
     labels = [r for r in csv.DictReader(open(os.path.join(HERE, "labels.csv"))) if r["id"] in ids]
@@ -66,7 +96,7 @@ def main(split, name):
     preds = {}
     for r in labels:
         try:
-            preds[r["id"]] = run(r["transcript"])
+            preds[r["id"]] = run(_speech_to_text(r["id"]))
         except Exception as e:  # a failed call is scored as wrong, not dropped
             print(f"{r['id']}: extractor failed: {e}", file=sys.stderr)
     import boto3

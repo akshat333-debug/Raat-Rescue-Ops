@@ -34,7 +34,8 @@
 - [x] First deploy (Dec 17): DynamoDB blocked by an org policy, so storage moved to S3 conditional writes (D-25). Live API checked: create, bad input 400, concurrent claims 200/409, illegal transition 409, walk to delivered with 4 events, missing case 404. Shelters loaded (382) and live DUSIB refresh updated 283 (first run parsed 0 once; guard kept data, rerun fine). Web app not yet pointed at the live API.
 - [x] Web app on the live API (Dec 17): clicked through spotter report, crew claim / en route / picked up, caretaker confirm arrival, coordinator cancel; history shows all 4 events, no console errors. Browser location was stubbed in the test page because the preview pane blocks it.
 - [x] Spotter without GPS: types a landmark; the API geocodes it with Amazon Location (Delhi only, match score at least 0.85, D-26) and tells the spotter where it placed the case. Checked live: Nizamuddin station and Hanuman Mandir placed; nonsense rejected with 400.
-- [ ] Voice notes: record about 10 today (team and family, staged scenarios), label in `eval/labels.csv` per `eval/README.md`
+- [x] 40 situation cards (`eval/RECORDING.md`) with labels pre-filled in `eval/labels.csv`, landmarks from OpenStreetMap (D-37)
+- [ ] Record the 40 notes into `eval/audio/` (gitignored); fix any label row that differs from what was said; then `python3 eval/freeze_split.py` once
 - [x] Map on coordinator and crew screens (`web/src/CaseMap.jsx`): MapLibre + Amazon Location tiles via API key `raat-rescue-ops-map` (D-27); shelters coloured by spare beds, open cases in orange, click for details. Checked in the browser.
 - [ ] When web hosting exists, add its domain to `MapKey` `AllowReferers` in `backend/template.yaml`.
 - [x] `GET /shelters`: all 382 shelters from `shelters.json` with latest spare beds (283 have a night count). Checked live.
