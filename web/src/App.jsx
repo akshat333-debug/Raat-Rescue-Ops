@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
+import CaseMap from './CaseMap'
 
 const ROLES = ['spotter', 'crew', 'caretaker', 'coordinator']
 // next step a crew can take from each state (rules live in backend/shared/store.py)
@@ -105,6 +106,7 @@ function Board({ role }) {
         <p><label>Van <input value={crew} onChange={(e) => setCrew(e.target.value)} size={8} /></label></p>
       )}
       {error && <p role="alert" className="error">{error}</p>}
+      {['crew', 'coordinator'].includes(role) && <CaseMap cases={cases} />}
       <CaseList cases={cases} actions={actions} />
     </>
   )

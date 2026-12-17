@@ -18,6 +18,16 @@ Resources:
       BucketEncryption:
         ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]
 
+  MapKey:  # browser key for map tiles only; the value is public by design, so lock it to our web origins
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: raat-rescue-ops-map
+      NoExpiry: true
+      Restrictions:
+        AllowActions: ["geo-maps:GetTile", "geo-maps:GetStaticMap"]
+        AllowResources: [!Sub "arn:aws:geo-maps:${AWS::Region}::provider/default"]
+        AllowReferers: ["http://localhost:5173/*"]  # add the Amplify domain when hosting exists
+
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -70,3 +80,5 @@ Outputs:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   DataBucketName:
     Value: !Ref DataBucket
+  MapKeyName:  # value: aws location describe-key --key-name raat-rescue-ops-map --query Key
+    Value: raat-rescue-ops-map

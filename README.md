@@ -32,6 +32,7 @@ Web:
 ```bash
 cd web && npm install
 echo "VITE_API_URL=<ApiUrl from deploy.sh output>" > .env.local
+echo "VITE_MAP_KEY=$(aws location describe-key --key-name raat-rescue-ops-map --region ap-southeast-2 --query Key --output text)" >> .env.local
 npm run dev
 ```
 

@@ -9,3 +9,5 @@ textarea, input#landmark { width: 100%; box-sizing: border-box; }
 .muted { opacity: .7; }
 .note { background: #c0392b22; padding: .5rem; border-radius: 6px; }
 .error { color: #c0392b; }
+.map { height: 22rem; border-radius: 6px; margin-bottom: .5rem; }
+.maplibregl-popup-content { color: #111; }

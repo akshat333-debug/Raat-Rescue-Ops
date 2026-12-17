@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~15:30 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~16:00 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 1 leftovers: voice notes (team), map (needs a Location API key, ask first). Stack `raat-rescue-ops` is live (deploy with `backend/deploy.sh`, D-25).
+**Current focus:** Day 1 leftovers: voice notes (team), next: Day 2 items. Stack `raat-rescue-ops` is live (deploy with `backend/deploy.sh`, D-25).
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -35,7 +35,8 @@
 - [x] Web app on the live API (Dec 17): clicked through spotter report, crew claim / en route / picked up, caretaker confirm arrival, coordinator cancel; history shows all 4 events, no console errors. Browser location was stubbed in the test page because the preview pane blocks it.
 - [x] Spotter without GPS: types a landmark; the API geocodes it with Amazon Location (Delhi only, match score at least 0.85, D-26) and tells the spotter where it placed the case. Checked live: Nizamuddin station and Hanuman Mandir placed; nonsense rejected with 400.
 - [ ] Voice notes: record about 10 today (team and family, staged scenarios), label in `eval/labels.csv` per `eval/README.md`
-- [ ] Map on coordinator and crew screens: MapLibre + Amazon Location map tiles (needs a Location API key resource in the template), shelters and cases as markers
+- [x] Map on coordinator and crew screens (`web/src/CaseMap.jsx`): MapLibre + Amazon Location tiles via API key `raat-rescue-ops-map` (D-27); shelters coloured by spare beds, open cases in orange, click for details. Checked in the browser.
+- [ ] When web hosting exists, add its domain to `MapKey` `AllowReferers` in `backend/template.yaml`.
 - [x] `GET /shelters`: all 382 shelters from `shelters.json` with latest spare beds (283 have a night count). Checked live.
 
 ## Next: Day 2 (Dec 18)
