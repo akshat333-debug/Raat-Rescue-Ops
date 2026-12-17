@@ -4,3 +4,7 @@ __pycache__/
 .env
 *.pyc
 .DS_Store
+eval/audio/
+.aws-sam/
+node_modules/
+web/dist/

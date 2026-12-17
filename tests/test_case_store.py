@@ -1,0 +1,70 @@
+import unittest
+
+import boto3
+from moto import mock_aws
+
+from backend.shared import store
+
+REGION = "ap-southeast-2"
+
+
+@mock_aws
+class CaseStoreTest(unittest.TestCase):
+    def setUp(self):
+        self.ddb = boto3.resource("dynamodb", region_name=REGION)
+        store.create_tables(self.ddb, "Cases", "Events")
+        self.s = store.CaseStore(self.ddb, "Cases", "Events")
+
+    def report(self):
+        return self.s.create_case({"lat": 28.5672, "lon": 77.2100, "text": "AIIMS gate 2, budhe baba"}, actor="spotter-1")
+
+    def test_new_case_is_reported_and_readable(self):
+        c = self.report()
+        got = self.s.get_case(c["case_id"])
+        self.assertEqual(got["state"], "reported")
+        self.assertEqual(got["text"], "AIIMS gate 2, budhe baba")
+
+    def test_second_crew_cannot_claim_a_claimed_case(self):
+        c = self.report()
+        self.s.claim_case(c["case_id"], crew_id="van-7")
+        with self.assertRaises(store.Conflict):
+            self.s.claim_case(c["case_id"], crew_id="van-3")
+        got = self.s.get_case(c["case_id"])
+        self.assertEqual((got["state"], got["crew_id"]), ("claimed", "van-7"))
+
+    def test_case_runs_to_delivered_with_full_history(self):
+        c = self.report()
+        cid = c["case_id"]
+        self.s.claim_case(cid, crew_id="van-7")
+        self.s.transition(cid, "en_route", actor="van-7")
+        self.s.transition(cid, "picked_up", actor="van-7")
+        self.s.transition(cid, "delivered", actor="caretaker-054")
+        self.assertEqual(self.s.get_case(cid)["state"], "delivered")
+        self.assertEqual([e["to"] for e in self.s.history(cid)],
+                         ["claimed", "en_route", "picked_up", "delivered"])
+
+    def test_illegal_transition_is_rejected_and_not_logged(self):
+        cid = self.report()["case_id"]
+        with self.assertRaises(store.InvalidTransition):
+            self.s.transition(cid, "delivered", actor="van-7")
+        self.assertEqual(self.s.get_case(cid)["state"], "reported")
+        self.assertEqual(self.s.history(cid), [])
+
+    def test_refused_case_returns_to_queue_after_recheck(self):
+        cid = self.report()["case_id"]
+        self.s.claim_case(cid, crew_id="van-7")
+        self.s.transition(cid, "refused", actor="van-7", reason="theft_fear")
+        self.s.transition(cid, "recheck_scheduled", actor="system")
+        self.s.transition(cid, "triaged", actor="system")
+        self.s.claim_case(cid, crew_id="van-3")  # claimable again
+        self.assertEqual(self.s.history(cid)[1]["reason"], "theft_fear")
+
+    def test_open_cases_exclude_closed_ones(self):
+        open_id = self.report()["case_id"]
+        done_id = self.report()["case_id"]
+        self.s.transition(done_id, "cancelled", actor="coordinator")
+        self.assertEqual([c["case_id"] for c in self.s.list_open()], [open_id])
+
+
+if __name__ == "__main__":
+    unittest.main()

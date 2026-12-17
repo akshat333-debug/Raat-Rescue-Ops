@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~11:30 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~15:00 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 1 build: SAM skeleton, DynamoDB tables, case API with tests.
+**Current focus:** first `sam deploy` (needs team OK), then Day 1 leftovers: voice notes, map.
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -25,12 +25,16 @@
 - [ ] Nothing in progress. Start at the first item under Next.
 
 ## Next: Day 1 (Dec 17)
-- [ ] `backend/` SAM skeleton: `template.yaml` with HTTP API, one hello Lambda (Python 3.12), DynamoDB tables `Cases`, `Crews`, `Shelters`, `Events` (on-demand). Deploy once to confirm create permissions; record the result in D-17
-- [ ] `backend/shared/models.py`: case states and allowed transitions (see `project.md` §5); unit tests for every allowed and disallowed transition
-- [ ] Case API: create case, list open cases, claim (conditional write, no double claim), transition (conditional on prior state, appends to `Events`); tests including two crews claiming at once
-- [ ] Shelters loader Lambda: reuse `pipeline/scrape.py` and `pipeline/geocheck.py` logic, write to `Shelters` table (no contact details); daily EventBridge cron
-- [ ] Eval set: record about 10 voice notes today (team and family, staged scenarios, Hindi/Hinglish); write labels in `eval/labels.csv`; freeze the split in `eval/split.json` (15 DEV / 25 TEST when about 40 exist). Audio stays out of git unless every speaker agrees
-- [ ] `web/` React + Vite skeleton: role switch (spotter, crew, caretaker, coordinator), map with Amazon Location tiles showing the shelters
+- [x] Case store, test-first (`backend/shared/store.py`, `tests/test_case_store.py`, 6 tests): create, claim as one conditional transaction (second crew gets `Conflict`), state machine `ALLOWED_FROM` (illegal moves raise `InvalidTransition`, nothing logged), `Events` audit history, open-case list
+- [x] API Lambda `backend/functions/api/app.py`: `POST /cases`, `GET /cases`, `GET /cases/{id}`, `POST /cases/{id}/claim`, `POST /cases/{id}/transition`; input validation, 400/404/409 errors. Smoke-tested locally against moto
+- [x] SAM `backend/template.yaml`: HTTP API, `Cases`, `Events`, `Shelters` tables (on-demand), API and Shelters Lambdas (Python 3.12, arm64). `sam validate --lint` passes. `Crews` table deferred until crews have data of their own (D-24)
+- [x] Shelters loader: `backend/shared/dusib.py` (index parser moved here, `pipeline/scrape.py` imports it), `backend/functions/shelters/app.py` (daily 12:30 IST, spare beds per shelter), `pipeline/load_shelters.py` (one-off static load). Checked on the real saved page: 279 shelters, 054 Delhi Gate at -16
+- [x] Eval scaffolding: `eval/README.md` (how to record and label), `eval/labels.csv` (header only), `eval/freeze_split.py` (refuses to re-split)
+- [x] `web/` React + Vite: role switch (spotter, crew, caretaker, coordinator), spotter report with GPS, crew claim / en route / picked up / refused, caretaker confirm arrival, coordinator cancel; 5 s polling. Builds and lints clean
+- [ ] **First deploy (ask the team first):** `cd backend && sam build && sam deploy --guided --region ap-southeast-2` (stack name `raat-rescue-ops`). Then `.venv/bin/python pipeline/load_shelters.py <SheltersTableName>`, put `VITE_API_URL=<ApiUrl>` in `web/.env.local`, run `npm run dev` in `web/` and walk one case to delivered. Record the result in D-17
+- [ ] Voice notes: record about 10 today (team and family, staged scenarios), label in `eval/labels.csv` per `eval/README.md`
+- [ ] Map on coordinator and crew screens: MapLibre + Amazon Location map tiles (needs a Location API key resource in the template), shelters and cases as markers
+- [ ] Add `GET /shelters` to the API (reads `Shelters` table) for the map and the destination rules
 
 ## Next: Day 2 (Dec 18)
 - [ ] Spotter screen: photo + GPS + voice/text; presigned S3 upload; case appears instantly

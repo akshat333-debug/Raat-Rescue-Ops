@@ -1,0 +1,88 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Raat Rescue Ops - cold-night rescue case management (ap-southeast-2)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    Timeout: 10
+    MemorySize: 256
+
+Resources:
+  CasesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: case_id, AttributeType: S}]
+      KeySchema: [{AttributeName: case_id, KeyType: HASH}]
+
+  EventsTable:  # append-only audit log, one item per state change
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: case_id, AttributeType: S}
+        - {AttributeName: at, AttributeType: S}
+      KeySchema:
+        - {AttributeName: case_id, KeyType: HASH}
+        - {AttributeName: at, KeyType: RANGE}
+
+  SheltersTable:  # loaded from DUSIB public occupancy report, no contact details
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: shelter_id, AttributeType: S}]
+      KeySchema: [{AttributeName: shelter_id, KeyType: HASH}]
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]  # shortcut: lock to the Amplify domain once it exists
+        AllowMethods: [GET, POST]
+        AllowHeaders: [content-type, authorization]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: functions/api/app.handler
+      Environment:
+        Variables:
+          CASES_TABLE: !Ref CasesTable
+          EVENTS_TABLE: !Ref EventsTable
+          SHELTERS_TABLE: !Ref SheltersTable
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref CasesTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref EventsTable}
+        - DynamoDBReadPolicy: {TableName: !Ref SheltersTable}
+      Events:
+        Create: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /cases}}
+        List: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /cases}}
+        Get: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/cases/{id}"}}
+        Claim: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/claim"}}
+        Transition: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/transition"}}
+
+  SheltersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: functions/shelters/app.handler
+      Timeout: 120
+      Environment:
+        Variables:
+          SHELTERS_TABLE: !Ref SheltersTable
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref SheltersTable}
+      Events:
+        Daily:  # 12:30 IST, after caretakers report the previous night
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 7 * * ? *)
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  SheltersTableName:
+    Value: !Ref SheltersTable
