@@ -1,80 +1,159 @@
-# Raat Basera Live: project plan
+# Raat Rescue Ops: project plan
 
 Team FrostByte · WeMakeDevs **Winter Hacks** (AWS Builder Center, Bharat Builds Tour Event 03) · Dec 17 8:00 AM IST to Dec 20 midnight IST, 2026.
-Status and next steps live in `tasklist.md`. Choices and their reasons live in `decisions.md`. Read both first.
+Progress: `tasklist.md`. Choices and reasons: `decisions.md`. Read both before working.
 
-## 1. One-sentence pitch
-Delhi has thousands of empty night-shelter beds while hospital-side shelters overflow. We tell the **shelter caretaker, rescue van crew or outreach worker** which nearby shelter probably has a free bed *tonight*, using DUSIB's own public occupancy data, even though that data arrives a day late and a third of shelters don't report.
+## 1. Pitch
+Delhi has about **10,000 empty night-shelter beds every night** while people freeze on the street. The beds are there; what fails is the night rescue operation. Raat Rescue Ops is the **incident-management system for cold-night rescue**. Spotters, van crews, shelter caretakers and a coordinator share one live board. Every report is tracked until the person is confirmed inside a shelter, or re-checked later if they refused.
 
 ## 2. The person and the moment
-- **Moment:** 11 pm, about 6°C. A shelter near AIIMS is full. A volunteer, a DUSIB rescue van or a passer-by has a person who needs a bed now.
-- **Main user:** the caretaker of a full shelter (turning someone away). Also: DUSIB rescue van crews (15 teams, 10 pm to 4 am) and NGO outreach workers or citizens.
-- **Not the user:** the homeless person. They often have no phone (D-04).
+- **11:40 pm, 5°C, outside AIIMS gate 2.** A passer-by sees an old man shivering under a flyover. Today they can file a complaint in the Rain Basera app and never learn what happened.
+- **On a DUSIB rescue van**, a crew of three has a pile of complaints, no route, no idea which shelter of the right kind has room, and no way to tell a shelter they are coming.
+- **The caretaker of a full shelter** turns people away with nowhere to send them.
+- **The coordinator** cannot see which cases have waited 3 hours.
 
-## 3. Evidence the problem is real (all from DUSIB's public report, pulled Dec 17)
-- Source: https://www.delhishelterboard.in/occupancy-report/ (382 shelters, 7-night table) plus one page per shelter with a 30-night history and coordinates.
-- Night of 14 Dec 2026: **19 shelters over capacity** (up to 157%), **158 under half full (about 9,900 empty beds)**, **129 of 382 did not report**.
-- Figures for last night appear only the next morning (at 07:26 on Dec 17, 377 of 382 had no figure for Dec 16).
-- DUSIB capacity numbers are disputed (CPR study says some are outdated). We say so in the video.
-- Existing government app *Rain Basera* (Play Store `com.dusib.renbaseranightshelter`, updated 30 Nov 2026) finds the nearest shelter with directions and lets citizens report a sleeper. Its description mentions **no occupancy or free-bed information**. We are the occupancy-aware layer. (Verified from the store listing text only, not by installing it.)
+**Users:** spotter (citizen or NGO volunteer), van crew, shelter caretaker, coordinator (DUSIB control room or NGO lead). The homeless person never needs a phone.
 
-## 4. What we build
-1. **Pipeline** (EventBridge + Lambda): each morning, pull DUSIB's new figures and store them in DynamoDB. Score last night's forecast against them.
-2. **Forecaster:** estimate tonight's occupancy and free beds per shelter, with an honest range, handling the reporting delay and missing shelters.
-3. **Recommender (deterministic rules, never the LLM):** filter by suitability (women, family, children, general), then rank by predicted free beds and **road travel time** (Amazon Location route matrix). Always return a backup.
-4. **Voice and text intake:** Hindi voice note ("AIIMS gate 3 ke paas ek aurat aur do bachche") goes to Transcribe hi-IN, then an LLM extracts the place and group (Strands agent on the Bedrock mantle endpoint), then Location geocodes. Answer is shown and read out in Hindi (Polly Kajal).
-5. **Track-record page:** the app shows its own forecast-vs-reality for past nights.
+## 3. Evidence (sources in `decisions.md` D-15 / D-16)
+- **DUSIB's own occupancy data** (our analysis of 382 shelters, tuning nights only): overflow is just 33–45 people a night, while 10,000–10,600 beds are empty. So the bottleneck is getting people in, not beds.
+- **15 rescue teams** (vehicle, driver, two attendants) cover the city, 10 pm–4 am ([NewsDrum](https://www.newsdrum.in/national/as-mercury-dips-delhi-govt-rolls-out-winter-action-plan-to-shelter-homeless-10754978)).
+- **More than 4,400 people rescued** between Nov 15 and Dec 31, mostly in December ([ThePrint](https://theprint.in/india/delhi-govts-night-shelter-provides-nutritious-meals-to-homeless-this-winter/2428326)). Year to be confirmed; likely winter 2025-26.
+- **About 1,167 people refused to move**, citing theft, fights and lack of space ([DNA](https://www.dnaindia.com/delhi/report-why-homeless-prefer-to-sleep-on-roads-than-in-night-shelters-2575443)).
+- **204 unidentified bodies** found on Delhi's streets, 1 Dec 2025 to 6 Jan 2026 ([The Patriot](https://thepatriot.in/?p=80553)).
+- **Some shelters deny entry** to people without Aadhaar or a phone number ([ThePrint](https://theprint.in/india/civil-society-organisations-urge-dusib-to-ensure-shelter-for-homeless-without-id/2418977)).
+- **What exists:** DUSIB's *Rain Basera* app (Play Store, 500+ downloads, updated 30 Nov 2026). It covers the nearest shelter, a photo complaint and complaint status. No dispatch, routing, live beds, caretaker handoff or follow-up. **We are the operations layer behind such reports.**
 
-**Safety rule:** the LLM only extracts fields and phrases the reply. Suitability and ranking are plain code. (An LLM once told us it was safe to sleep with a coal angithi indoors; rules own decisions.)
+## 4. What it does
+1. **Spotter reports.**
+   - Photo, GPS, plus a Hindi voice note or text ("AIIMS gate 2, budhe baba, kaanp rahe hain").
+   - The case is created immediately; enrichment runs in the background.
+2. **Enrichment.**
+   - Transcribe hi-IN turns voice into text.
+   - An LLM agent extracts structured fields: count, gender, age group, flags (elderly, child, sick, injured, intoxicated), landmark.
+   - Amazon Location geocodes the landmark when GPS is missing.
+   - **Rules set the priority** from the flags plus tonight's forecast minimum temperature (Open-Meteo, real).
+   - A medical flag puts "Call 112 / 102" at the top of the screen. We never replace emergency services.
+3. **Duplicate check.** A new case within 150 m and 2 h of an open case with a matching count and gender becomes a merge suggestion. The coordinator confirms; nothing merges automatically.
+4. **Van crew.**
+   - Live queue by priority and distance.
+   - **Claim** is a DynamoDB conditional write, so two crews can never hold the same case.
+   - Night route over claimed cases on real roads (Location route matrix, nearest-neighbour plus 2-opt, seat capacity).
+   - Hindi audio instructions (Polly, voice Kajal).
+5. **Destination (rules only).**
+   - Filter shelters by suitability: women, family, children, recovery or general, from DUSIB `purpose`.
+   - Rank by spare beds from the latest DUSIB report (staleness shown) and by road time.
+   - Always give a backup.
+6. **Caretaker.**
+   - Sees incoming cases with ETA, then confirms arrival, which closes the case.
+   - Or "can't take" with a reason (full, no ID, …): automatic re-route to the backup, and the denial is logged.
+7. **Refusal.** The crew logs a reason and marks a blanket as given. If tonight's minimum is below 10°C, EventBridge Scheduler creates a **re-check in 2 hours** and the case comes back to the queue.
+8. **Coordinator.**
+   - Live map and board.
+   - An agent with tools over live data: list or filter cases, find cases waiting too long, summarise the night, **propose** reassignments.
+   - The coordinator confirms every action.
+9. **Morning report** (06:00, EventBridge cron).
+   - Counts computed in code: rescued, refused by reason, still open, shelter denials.
+   - The LLM writes the narrative.
+   - Shown in the app; emailed via SES to verified team addresses.
 
-## 5. Proof plan (no simulations)
-- Real data only. Backtest on real DUSIB nights with the reporting delay respected: to predict night *t* we only use nights up to *t-1*, and only from shelters that reported.
-- **Frozen split** in `data/split.json`: first 7 nights warm-up, middle = DEV (tune here), last 7 = TEST (touch once, for the final number).
-- Baselines to beat: last reported value; 7-night mean. Metrics: error in beds; how often our top pick really had a free bed vs the nearest shelter.
-- **Live forward test:** publish forecasts for nights of Dec 17, 18 and 19 *before* they happen; score against DUSIB's next-morning reports. Video shows 3 real nights.
-- Stated limit: reports are caretaker-entered, capacities disputed.
+**Safety rule:** the LLM extracts fields and writes text. Priority, destination, re-check timing and every state change are plain code. The agent proposes and humans confirm.
 
-## 6. AWS stack (all verified working on our account, region ap-southeast-2 only)
-| Need | Service |
+## 5. Architecture (AWS region ap-southeast-2 only)
+| Part | Service |
 |---|---|
-| Daily pull, scoring | EventBridge, Lambda |
-| Storage | DynamoDB (S3 for raw snapshots) |
-| Geocoding, route matrix | Amazon Location (geo-places, geo-routes) |
-| Hindi voice in | Transcribe hi-IN (batch) |
-| Hindi voice out | Polly, voice Kajal |
-| Intake agent | Strands Agents 1.69 on Bedrock **mantle** endpoint (kimi-k2.5, glm-5 or gpt-oss-120b) |
-| App and hosting | Amplify (or S3 + CloudFront), API Gateway |
-Constraints: Bedrock runtime (Claude, Nova, Titan) is blocked on this account; mantle works. No SMS or calls to India. $20 spend cap pauses the project, so no always-on resources. Cost per demo run is cents.
+| Web app (React + Vite), hosting | Amplify Hosting |
+| Login and roles (spotter, crew, caretaker, coordinator groups) | Cognito user pool |
+| API | API Gateway HTTP API + Python Lambdas |
+| Live updates | AppSync (Events API or GraphQL subscriptions); fallback 5 s polling |
+| Data | DynamoDB: `Cases` (GSI status+priority, geohash), `Crews`, `Shelters`, `Events` (append-only audit log) |
+| Photos and audio | S3 (private, presigned upload, 7-day lifecycle) |
+| Enrichment | S3 event → Lambda → Transcribe hi-IN → Strands agent → Location geocode → rules |
+| Timers | EventBridge Scheduler (one-time re-checks); EventBridge cron (daily DUSIB pull, morning report) |
+| LLM | Strands Agents 1.69, OpenAIModel on the Bedrock **mantle** endpoint (`bedrock_mantle_config`) |
+| Maps, geocoding, routes | Amazon Location (geo-maps, geo-places, geo-routes) |
+| Voice out | Polly (voice Kajal, hi-IN) |
+| Email | SES (sandbox: verified addresses only) |
+| Infrastructure as code | AWS SAM |
+
+**Access** was checked with list calls on Dec 17: all of the above respond. Creating resources gets verified at the first deploy.
+
+**Account constraints:**
+- Bedrock runtime (Claude, Nova, Titan) is blocked; mantle works.
+- No SMS or calls to India.
+- The $20 spend cap pauses the project, so pay-per-request only and no always-on resources.
+
+**Case states:** `reported → triaged → claimed → en_route → picked_up → delivered (closed)`. Branches:
+- `refused → recheck_scheduled → triaged`;
+- `denied_at_shelter → rerouted`;
+- `duplicate` (merged);
+- `cancelled`.
+
+Each transition is a conditional update on the expected prior state plus an `Events` entry recording who, when and why.
+
+**Reused code:**
+- `pipeline/scrape.py` (`parse_index`, `parse_detail`): the Shelters loader.
+- `pipeline/geocheck.py` (`in_delhi`, swap fix, `geocode`): shelter coordinates.
+- `pipeline/backtest.py` `km()`: distance pre-filter.
+
+## 6. Evaluation (real data only)
+- **Intake extraction.**
+  - About 40 real Hindi/Hinglish voice notes recorded by the team and families: real voices, staged scenarios, hand-labelled.
+  - Split frozen on day 1: 15 DEV, 25 TEST.
+  - Field accuracy (count, gender, age group, flags, landmark geocoded within 300 m) vs a keyword-rules baseline.
+  - TEST is used once, on day 4.
+- **Shelters:** live DUSIB data, with staleness and non-reporting shown honestly.
+- **Routing:** real Location road times. We claim no optimisation numbers.
+- **Demo:** every case is staged by the team and labelled as a demo, and never claimed as a real rescue. Staged photos only.
 
 ## 7. Judging checklist (self-audit before submitting)
-1. Idea and impact: who, why this season. Pitch states the person and the moment.
-2. Built on AWS (mandatory): the video must show AWS in use.
-3. Design and usability: a stranger can use it without help.
-4. Execution: one feature that works beats five that almost do.
-5. Demo video under 3 minutes, on YouTube, showing what, who, and where AWS fits.
+1. **Idea and impact:** who, why this season. Pitch says it in one line.
+2. **Built on AWS (mandatory):** the video shows the AWS services at work.
+3. **Design and usability:** each role screen usable by a stranger without help.
+4. **Execution:** the full loop works end to end. One loop that works beats many features.
+5. **Video under 3 minutes**, on YouTube: what, who, where AWS fits.
+
 Also: public repo (history after Dec 17), team code YT8QGW, Builder Center student verification for each member, $100 credits form if needed.
 
-## 8. Video plan (3 min)
-- 0:00 map of Delhi at night: overflowing near hospitals, empty elsewhere (real numbers).
-- Caretaker at a full shelter speaks a Hindi voice note, gets an answer in seconds with route.
-- Next morning: DUSIB's real report confirms or corrects our forecast (3 real nights).
-- AWS architecture on screen. Honest limits.
+## 8. Video plan (3 minutes)
+- **0:00–0:20:** the night: 10,000 empty beds vs people on the street (DUSIB's own numbers), and the 204 deaths.
+- **0:20–1:50:** one staged case live on three phones. Spotter voice note → enriched case on the coordinator map → crew claims it and gets the route → caretaker sees "2 incoming, 9 min" → confirms arrival → case closed.
+- **1:50–2:20:** a refusal: blanket logged, then the re-check firing 2 hours later; a shelter "can't take" leading to an automatic re-route.
+- **2:20–2:45:** the coordinator agent finds unattended cases and proposes a reassignment; the morning report.
+- **2:45–3:00:** AWS architecture, honest limits, what is real and what is staged.
 
-## 9. Repo structure
+## 9. Repo layout
 ```
-project.md      this plan
-decisions.md    every decision with date and reason
-tasklist.md     done / doing / next, kept current at every commit
-CLAUDE.md       rules for any Claude session working here
-pipeline/       scraper, geocoding, backtest, forecasters
-data/           parsed CSVs and split.json (raw HTML is gitignored: contains staff phone numbers)
-tests/          unit tests for the pipeline
-app/            Lambda handlers and web app (to come)
-infra/          AWS setup notes or templates (to come)
+project.md decisions.md tasklist.md CLAUDE.md README.md
+pipeline/   DUSIB scraper, geocheck, backtest, analyze_overflow (shelter data + evidence)
+backend/    SAM template.yaml, functions/<name>/app.py, shared/ (rules, routing, dedup, models)
+web/        React + Vite (role views: spotter, crew, caretaker, coordinator)
+eval/       voice-note labels, split.json, score_intake.py
+tests/      unit tests
+docs/       architecture diagram, demo script
+data/       parsed DUSIB CSVs (raw HTML is gitignored: it has staff phone numbers)
 ```
 
-## 10. Risks
-- The forecast may not beat the baselines by much because the data is very stable (see `decisions.md` D-09). Fallback is reworded value, decided by the team.
-- Data gaps: about a third of shelters miss reports.
-- Public repo must not contain contact details or credentials.
-- Budget: $20 cap.
+## 10. Day plan
+- **Day 1 (Dec 17):**
+  - access check (done);
+  - SAM skeleton; DynamoDB tables;
+  - case create, claim and transition API with tests;
+  - Shelters loader;
+  - first voice notes recorded and eval split frozen;
+  - React skeleton with role switch and map.
+- **Day 2:** enrichment pipeline, duplicate check, destination rules, crew queue and route ordering, spotter and crew screens.
+- **Day 3:** live updates, caretaker screen (confirm, re-route), refusal re-check, coordinator agent (propose-only), morning report, Polly audio, DEV score.
+- **Day 4:** audits (requirements vs brief, code, safety, secrets and contact details), TEST score once, README, architecture diagram, video, make the repo public before Dec 20 8 AM, submit.
+
+## 11. Risks
+- **Live updates:** AppSync creation may fail on this account. Fall back to polling.
+- **SES sandbox:** email only to verified addresses.
+- **Transcribe on real, noisy Hindi voices is untested.** The eval measures it; typed text remains as a fallback.
+- **Overlap with Rain Basera reporting.** Pitch as the operations layer behind it.
+- **Heavy subject.** Frame it respectfully; never show real homeless people.
+- **Budget cap.** Delete test stacks; pay-per-request only.
+
+## 12. How we got here
+1. Raat Basera Live (bed forecasting) was dropped after our own data showed overflow is tiny and absorbed next door (D-09, D-15).
+2. Fog and closure-order ideas were dropped as "wrappers" a chatbot could replace.
+3. Raat Rescue Ops was chosen (D-16).
