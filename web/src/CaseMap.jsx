@@ -39,13 +39,13 @@ export default function CaseMap({ cases }) {
         id: 'shelters', type: 'circle', source: 'shelters',
         paint: {
           'circle-radius': 4,
-          'circle-color': ['case', ['==', ['get', 'spare'], null], '#888888', ['>', ['get', 'spare'], 0], '#2ecc71', '#e74c3c'],
+          'circle-color': ['case', ['==', ['get', 'spare'], null], '#6f7a96', ['>', ['get', 'spare'], 0], '#5cc98b', '#f0524f'],
         },
       })
       m.addSource('cases', { type: 'geojson', data: points([], () => ({})) })
       m.addLayer({
         id: 'cases', type: 'circle', source: 'cases',
-        paint: { 'circle-radius': 8, 'circle-color': '#f39c12', 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' },
+        paint: { 'circle-radius': 8, 'circle-color': '#f5a524', 'circle-stroke-width': 2, 'circle-stroke-color': '#0f1830' },
       })
       for (const layer of ['shelters', 'cases'])
         m.on('click', layer, (e) => new maplibregl.Popup().setLngLat(e.lngLat).setText(e.features[0].properties.label).addTo(m))
@@ -58,11 +58,16 @@ export default function CaseMap({ cases }) {
     if (ready) map.current.getSource('cases').setData(points(cases, (c) => ({ label: `${c.state}: ${c.text || c.transcript || 'voice note'}` })))
   }, [ready, cases])
 
-  if (!KEY) return <p className="muted">Map off: set VITE_MAP_KEY in web/.env.local.</p>
+  if (!KEY) return <p className="hint">Map off: set VITE_MAP_KEY in web/.env.local.</p>
   return (
     <>
       <div ref={box} className="map" role="img" aria-label="Map of open cases and shelters" />
-      <p className="muted">Orange: open case. Shelters: green has spare beds, red full or over, grey no recent count.</p>
+      <ul className="legend" aria-label="Map key">
+        <li style={{ '--c': '#f5a524' }}>Open case</li>
+        <li style={{ '--c': '#5cc98b' }}>Shelter with beds</li>
+        <li style={{ '--c': '#f0524f' }}>Shelter full</li>
+        <li style={{ '--c': '#6f7a96' }}>No count</li>
+      </ul>
     </>
   )
 }

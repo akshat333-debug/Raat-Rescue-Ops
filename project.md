@@ -93,7 +93,7 @@ Each transition is one conditional write that checks the expected prior state an
 **Reused code:**
 - `pipeline/scrape.py` (`parse_index`, `parse_detail`): the Shelters loader.
 - `pipeline/geocheck.py` (`in_delhi`, swap fix, `geocode`): shelter coordinates.
-- `pipeline/backtest.py` `km()`: distance pre-filter.
+- `backend/shared/rules.py` `metres()`: great-circle distance pre-filter.
 
 ## 6. Evaluation (real data only)
 - **Intake extraction.**
@@ -124,12 +124,12 @@ Also: public repo (history after Dec 17), team code YT8QGW, Builder Center stude
 ## 9. Repo layout
 ```
 project.md decisions.md tasklist.md CLAUDE.md README.md
-pipeline/   DUSIB scraper, geocheck, backtest, analyze_overflow (shelter data + evidence)
-backend/    SAM template.yaml, functions/<name>/app.py, shared/ (rules, routing, dedup, models)
+pipeline/   DUSIB scraper, geocheck, shelter loader, analyze_overflow (shelter data + evidence)
+backend/    SAM template.yaml, functions/<name>/app.py, shared/ (rules, store, ops, roads, geo, extract, dusib)
 web/        React + Vite (role views: spotter, crew, caretaker, coordinator)
-eval/       voice-note labels, split.json, score_intake.py
+eval/       voice-note scripts and labels, keyword baseline, frozen split, score_intake.py
 tests/      unit tests
-docs/       architecture diagram, demo script
+docs/       architecture, demo script, video script
 data/       parsed DUSIB CSVs (raw HTML is gitignored: it has staff phone numbers)
 ```
 

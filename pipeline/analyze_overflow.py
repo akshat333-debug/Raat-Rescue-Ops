@@ -2,11 +2,34 @@
 
 Usage: python3 pipeline/analyze_overflow.py data/history_2026-12-17.csv
 """
-import csv, json, os, sys
+import csv, json, math, os, sys
 from collections import Counter, defaultdict
 from datetime import date
 
-from backtest import ROOT, km, load
+ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
+
+
+def load(hist_path):
+    caps, coords = {}, {}
+    geo = os.path.join(ROOT, "shelters_geo.csv")
+    for s in csv.DictReader(open(geo if os.path.exists(geo) else os.path.join(ROOT, "shelters.csv"))):
+        if s["capacity"] and s["status"] == "Active":
+            caps[s["code"]] = int(s["capacity"])
+            if s["lat"] and s["lon"] and s.get("geo_source", "dusib") != "none":
+                coords[s["code"]] = (float(s["lat"]), float(s["lon"]))
+    nights = defaultdict(dict)  # code -> {date: count}
+    for r in csv.DictReader(open(hist_path)):
+        if r["night"] and r["code"] in caps:
+            nights[r["code"]][date.fromisoformat(r["date"])] = int(r["night"])
+    return caps, coords, nights
+
+
+def km(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
 
 SAME_SITE_KM = 0.15  # closer than this = same compound (e.g. sibling tents)
 

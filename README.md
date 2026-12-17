@@ -1,8 +1,15 @@
 # Raat Rescue Ops
 
-Incident management for cold-night rescue in Delhi. Spotters, van crews, shelter caretakers and a coordinator share one live board. Every report is tracked until the person is confirmed inside a shelter, or re-checked later if they refused.
+Delhi has about 10,000 empty shelter beds on a winter night, and people still die in the cold on its streets. The beds exist; getting each person to one is what fails. Raat Rescue Ops tracks every report of someone out in the cold until that person is confirmed inside a shelter, or re-checked later if they said no.
 
-Built on AWS for WeMakeDevs Winter Hacks (Dec 17–20, 2026) by team FrostByte.
+**Live:** https://main.dfj1qn8mebo0c.amplifyapp.com  ·  Built on AWS for WeMakeDevs Winter Hacks (Dec 17–20, 2026) by team FrostByte.
+
+| Screen | Who | What they do |
+|---|---|---|
+| Report | anyone, no login | Describe the person (text or Hindi voice), add a landmark or GPS, send |
+| Van | rescue van crew | Take a case, get a suitable shelter and a backup on real road times, hear the case in Hindi, mark progress or a refusal |
+| Shelter | shelter caretaker | See who is heading to their shelter, confirm arrival or say "can't take" (the case re-routes itself) |
+| Control room | coordinator | Live map and board, an assistant that suggests actions they confirm, the morning report |
 
 ## For judges
 - **Live app:** https://main.dfj1qn8mebo0c.amplifyapp.com (spotter screen is open to anyone; staff screens need a login)
@@ -14,16 +21,19 @@ Built on AWS for WeMakeDevs Winter Hacks (Dec 17–20, 2026) by team FrostByte.
 - **Try it:** [`docs/demo-script.md`](docs/demo-script.md).
 
 ## Docs
-- Plan: [`project.md`](project.md)
-- Decisions: [`decisions.md`](decisions.md)
-- Progress: [`tasklist.md`](tasklist.md)
+- [`project.md`](project.md): problem, evidence, product, architecture, evaluation plan
+- [`docs/architecture.md`](docs/architecture.md): service and case-state diagrams, who decides what
+- [`docs/demo-script.md`](docs/demo-script.md) and [`docs/video-script.md`](docs/video-script.md)
+- [`decisions.md`](decisions.md): every decision with its reason; [`tasklist.md`](tasklist.md): progress
 
 ## Layout
 - `pipeline/`: DUSIB public shelter-occupancy scraper and analysis (shelter data source and evidence).
 - `backend/`: AWS SAM app (`template.yaml`), Python Lambdas in `functions/`, shared logic in `shared/`.
 - `web/`: React + Vite app with the four role screens.
 - `eval/`: intake extraction evaluation on real recorded voice notes (see `eval/README.md`).
-- `tests/`: unit tests.
+- `tests/`: unit tests (73, standard library `unittest`).
+- `docs/`: architecture, demo and video scripts.
+- `data/`: parsed DUSIB shelter CSVs (names, capacity, nightly counts only).
 
 ## Setup
 ```bash
@@ -71,3 +81,6 @@ aws amplify create-deployment --region ap-southeast-2 --app-id <AmplifyAppId> --
 curl -X PUT -H "Content-Type: application/zip" --upload-file site.zip "<zipUploadUrl>"
 aws amplify start-deployment --region ap-southeast-2 --app-id <AmplifyAppId> --branch-name main --job-id <jobId>
 ```
+
+## License
+MIT, see [`LICENSE`](LICENSE). Shelter data comes from DUSIB's public nightly reports.

@@ -3,11 +3,27 @@ import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import CaseMap from './CaseMap'
 
-const ROLES = ['spotter', 'crew', 'caretaker', 'coordinator']
+const ROLES = [
+  { id: 'spotter', label: 'Report' },
+  { id: 'crew', label: 'Van' },
+  { id: 'caretaker', label: 'Shelter' },
+  { id: 'coordinator', label: 'Control room' },
+]
 // next step a crew can take from each state (rules live in backend/shared/store.py)
-const CREW_NEXT = { claimed: ['en_route'], en_route: ['picked_up'] }
+const CREW_NEXT = { claimed: { to: 'en_route', label: 'On the way' }, en_route: { to: 'picked_up', label: 'Picked up' } }
 const REFUSAL_REASONS = ['afraid of theft', 'fights or safety at shelter', 'wants to stay with belongings', 'shelter was full before', 'other']
 const DENIAL_REASONS = ['full', 'no ID / Aadhaar', 'needs hospital, not shelter', 'other']
+
+// the main path a case walks; side states map onto the step where they happen
+const RAIL = ['Reported', 'Van assigned', 'On the way', 'Picked up', 'In shelter']
+const RAIL_AT = { reported: 0, triaged: 0, claimed: 1, en_route: 2, refused: 2, recheck_scheduled: 0, picked_up: 3,
+  denied_at_shelter: 3, rerouted: 3, delivered: 4 }
+const SIDE_NOTE = {
+  refused: 'Refused to come',
+  recheck_scheduled: 'Refused on a cold night: back in the queue 2 h after',
+  denied_at_shelter: 'Shelter said no and no other suitable shelter was found: control room to decide',
+  rerouted: 'Shelter said no: sent to the next one',
+}
 
 function useCases() {
   const [cases, setCases] = useState([])
@@ -25,6 +41,11 @@ function useCases() {
 
 const RANK = { urgent: 0, high: 1, normal: 2 }
 const byPriority = (a, b) => (RANK[a.priority] ?? 3) - (RANK[b.priority] ?? 3) || a.created_at.localeCompare(b.created_at)
+const short = (id) => '#' + id.slice(0, 6)
+const ago = (iso) => {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000)
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`
+}
 
 function VoiceNote({ blob, setBlob }) {
   const rec = useRef(null)
@@ -50,11 +71,13 @@ function VoiceNote({ blob, setBlob }) {
   }
   if (!navigator.mediaDevices?.getUserMedia) return null
   return (
-    <p>
-      {recording ? <button type="button" onClick={stop}>Stop recording</button>
-        : <button type="button" onClick={start}>{blob ? 'Record again' : 'Record voice note (Hindi OK)'}</button>}
-      {src && !recording && <audio controls src={src} />}
-    </p>
+    <>
+      <button type="button" className={recording ? 'tool live' : 'tool'} onClick={recording ? stop : start}
+        aria-pressed={recording}>
+        {recording ? 'Stop recording' : blob ? 'Record again' : 'Speak instead'}
+      </button>
+      {src && !recording && <audio controls src={src} className="clip" />}
+    </>
   )
 }
 
@@ -65,7 +88,8 @@ function Spotter() {
   const [photo, setPhoto] = useState(null)
   const [voice, setVoice] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [done, setDone] = useState(null)
+  const [err, setErr] = useState('')
   useEffect(() => {
     navigator.geolocation?.getCurrentPosition(
       (p) => setPos({ lat: p.coords.latitude, lon: p.coords.longitude }),
@@ -75,79 +99,128 @@ function Spotter() {
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
+    setErr('')
     try {
       const where = landmark.trim() ? { landmark } : pos // a typed landmark wins over GPS
       const media = {}
       if (photo) media.photo_key = await upload('photo', photo)
       if (voice) media.audio_key = await upload('audio', voice)
       const c = await api('/cases', { method: 'POST', body: { ...where, ...media, text, actor: 'spotter' } })
-      const placed = c.landmark_match ? ` Placed at: ${c.landmark_match}.` : ''
-      setMsg(`Reported. Case ${c.case_id.slice(0, 6)} is on the board.${placed}`)
+      setDone(c)
       setText('')
       setLandmark('')
       setPhoto(null)
       setVoice(null)
-    } catch (err) {
-      setMsg(err.message)
+    } catch (e2) {
+      setErr(e2.message)
     }
     setBusy(false)
   }
+  if (done)
+    return (
+      <section className="sent" role="status">
+        <h2>Reported</h2>
+        <p>Van teams can see it now ({short(done.case_id)}).{done.landmark_match && ` Placed at ${done.landmark_match}.`}</p>
+        <p className="muted">Stay nearby only if it is safe. If the person is injured or unconscious, call 112.</p>
+        <button className="primary" onClick={() => setDone(null)}>Report someone else</button>
+      </section>
+    )
+  const where = landmark.trim() ? 'Using the landmark you typed'
+    : pos ? 'Using your location' : pos === false ? 'Location is off: type a landmark' : 'Finding your location…'
   return (
-    <form onSubmit={submit}>
-      <p className="note">If someone is injured or unconscious, call 112 / 102 first.</p>
-      <label htmlFor="desc">Who needs help, and where?</label>
-      <textarea id="desc" value={text} onChange={(e) => setText(e.target.value)} rows={4}
-        placeholder="AIIMS gate 2, budhe baba, kaanp rahe hain" maxLength={1000} />
-      <p className="muted">{pos ? `GPS ${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}` : pos === false ? 'No GPS.' : 'Getting location…'}</p>
-      <label htmlFor="landmark">{pos ? 'Or the nearest landmark (use if GPS is wrong)' : 'Nearest landmark'}</label>
+    <form onSubmit={submit} className="spotter">
+      <h2 className="lead">Someone out in the cold tonight?</h2>
+      <p className="alert">Injured or unconscious? Call <a href="tel:112">112</a> first.</p>
+      <label htmlFor="desc">Who needs help</label>
+      <textarea id="desc" value={text} onChange={(e) => setText(e.target.value)} rows={3}
+        placeholder="Budhe baba, kaanp rahe hain, kambal nahi hai" maxLength={1000} />
+      <div className="tools">
+        <VoiceNote blob={voice} setBlob={setVoice} />
+        <label className="tool">
+          {photo ? 'Photo added' : 'Add photo'}
+          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="visually-hidden"
+            onChange={(e) => setPhoto(e.target.files[0] || null)} />
+        </label>
+      </div>
+      <p className="hint">Photo only if the person agrees.</p>
+      <label htmlFor="landmark">Where</label>
       <input id="landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} maxLength={200}
-        placeholder="AIIMS gate 2, Ansari Nagar" />
-      <label htmlFor="photo">Photo (optional; only if the person agrees)</label>
-      <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
-        onChange={(e) => setPhoto(e.target.files[0] || null)} />
-      <VoiceNote blob={voice} setBlob={setVoice} />
-      <button disabled={busy || !(text.trim() || voice) || !(pos || landmark.trim())}>{busy ? 'Sending…' : 'Report'}</button>
-      <p role="status">{msg}</p>
+        placeholder="Nearest landmark, e.g. AIIMS gate 2" />
+      <p className={pos || landmark.trim() ? 'hint ok' : 'hint'}>{where}</p>
+      <button className="primary" disabled={busy || !(text.trim() || voice) || !(pos || landmark.trim())}>
+        {busy ? 'Sending…' : 'Send report'}
+      </button>
+      {err && <p role="alert" className="error">{err}</p>}
     </form>
   )
 }
 
-function CaseList({ cases, actions }) {
-  if (!cases.length) return <p className="muted">No open cases.</p>
+function Rail({ state }) {
+  const at = RAIL_AT[state] ?? 0
   return (
-    <ul className="cases">
-      {[...cases].sort(byPriority).map((c) => (
-        <li key={c.case_id} className={c.priority}>
-          {c.call_112 && <p role="alert" className="note">Medical: call 112 / 102 now.</p>}
-          <strong>{c.priority || 'new'}</strong> · {c.state} · {c.text || c.transcript || '(voice note)'}
-          <span className="muted"> · {new Date(c.created_at).toLocaleTimeString()} · #{c.case_id.slice(0, 6)}</span>
-          {c.state !== 'reported' && (
-            <div className="muted">
-              {[c.count && `${c.count} ${c.count === 1 ? 'person' : 'people'}`, c.gender,
-                !(c.flags || []).includes(c.age_group) && c.age_group, ...(c.flags || []),
-                c.min_temp_c != null && `tonight ${c.min_temp_c}°C`].filter(Boolean).join(' · ')}
-              {c.transcript && c.text && <> · heard: {c.transcript}</>}
-            </div>
-          )}
-          {c.denied_shelters?.length > 0 && (
-            <div className="muted">Shelters that said no: {c.denied_shelters.map((d) => d.reason).join(', ')}
-              {!c.destination && ' · no other suitable shelter: coordinator to decide'}</div>
-          )}
-          {c.state === 'recheck_scheduled' && <div className="muted">Refused; back in the queue after the 2 h re-check.</div>}
-          {c.destination && (
-            <div>
-              Take to <strong>{c.destination.name}</strong> ({c.destination.road_minutes} min, {c.destination.spare_beds ?? '?'} spare
-              {c.destination.night_date ? ` on ${c.destination.night_date}` : ''})
-              {c.backup && <span className="muted"> · backup: {c.backup.name} ({c.backup.road_minutes} min)</span>}
-            </div>
-          )}
-          {c.photo_url && <img src={c.photo_url} alt="Spotter photo" className="thumb" />}
-          {c.duplicate_of?.length > 0 && (
-            <div className="muted">Maybe the same as #{c.duplicate_of.map((d) => d.slice(0, 6)).join(', #')}</div>
-          )}
-          <div>{actions(c)}</div>
+    <ol className="rail" aria-label={`Progress: ${RAIL[at]}`}>
+      {RAIL.map((step, i) => (
+        <li key={step} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
+          <span>{step}</span>
         </li>
       ))}
+    </ol>
+  )
+}
+
+function Who({ c }) {
+  const bits = [c.count && `${c.count} ${c.count === 1 ? 'person' : 'people'}`, c.gender,
+    !(c.flags || []).includes(c.age_group) && c.age_group].filter(Boolean)
+  return (
+    <ul className="chips" aria-label="About the person">
+      {bits.map((b) => <li key={b}>{b}</li>)}
+      {(c.flags || []).map((f) => <li key={f} className={['sick', 'injured'].includes(f) ? 'flag hot' : 'flag'}>{f}</li>)}
+      {c.min_temp_c != null && <li className="temp">{Math.round(c.min_temp_c)}°C tonight</li>}
+    </ul>
+  )
+}
+
+function CaseCard({ c, actions }) {
+  return (
+    <li className={`case ${c.priority || 'new'}`}>
+      {c.call_112 && <p role="alert" className="alert">Medical: call <a href="tel:112">112</a> / 102 now</p>}
+      <header>
+        <strong className="prio">{c.priority || 'new'}</strong>
+        <span className="muted">{short(c.case_id)}, {ago(c.created_at)}</span>
+      </header>
+      <p className="said">{c.text || c.transcript || 'Voice note, being transcribed'}</p>
+      {c.transcript && c.text && <p className="muted">Heard: {c.transcript}</p>}
+      {c.landmark_match && <p className="muted">At {c.landmark_match}</p>}
+      {c.state !== 'reported' && <Who c={c} />}
+      <Rail state={c.state} />
+      {SIDE_NOTE[c.state] && <p className="side">{SIDE_NOTE[c.state]}</p>}
+      {c.destination && (
+        <div className="dest">
+          <p>Take to <strong>{c.destination.name}</strong></p>
+          <p className="muted">
+            {c.destination.road_minutes} min by road, {c.destination.spare_beds ?? 'unknown'} spare beds
+            {c.destination.night_date && ` (count of ${c.destination.night_date})`}
+          </p>
+          {c.backup && <p className="muted">Backup: {c.backup.name}, {c.backup.road_minutes} min</p>}
+        </div>
+      )}
+      {c.denied_shelters?.length > 0 && (
+        <p className="muted">Said no so far: {c.denied_shelters.map((d) => d.reason).join(', ')}</p>
+      )}
+      {c.photo_url && <img src={c.photo_url} alt="Photo from the spotter" className="thumb" />}
+      {c.duplicate_of?.length > 0 && (
+        <p className="muted">Maybe the same people as {c.duplicate_of.map(short).join(', ')}</p>
+      )}
+      <div className="actions">{actions(c)}</div>
+    </li>
+  )
+}
+
+function CaseList({ cases, actions, empty }) {
+  if (!cases.length) return <p className="empty">{empty}</p>
+  return (
+    <ul className="cases">
+      {[...cases].sort(byPriority).map((c) => <CaseCard key={c.case_id} c={c} actions={actions} />)}
     </ul>
   )
 }
@@ -159,14 +232,17 @@ function WithReason({ label, reasons, blanket, onSend }) {
   const [gave, setGave] = useState(false)
   if (!open) return <button onClick={() => setOpen(true)}>{label}</button>
   return (
-    <span className="reason">
-      <select aria-label={`${label} reason`} value={reason} onChange={(e) => setReason(e.target.value)}>
+    <fieldset className="reason">
+      <legend>{label}: why?</legend>
+      <select aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)}>
         {reasons.map((r) => <option key={r}>{r}</option>)}
       </select>
-      {blanket && <label><input type="checkbox" checked={gave} onChange={(e) => setGave(e.target.checked)} /> blanket given</label>}
-      <button onClick={() => { setOpen(false); onSend({ reason, ...(blanket && { blanket: gave }) }) }}>Send</button>
-      <button onClick={() => setOpen(false)}>Back</button>
-    </span>
+      {blanket && <label className="check"><input type="checkbox" checked={gave} onChange={(e) => setGave(e.target.checked)} /> Blanket given</label>}
+      <div className="actions">
+        <button className="primary" onClick={() => { setOpen(false); onSend({ reason, ...(blanket && { blanket: gave }) }) }}>Save</button>
+        <button onClick={() => setOpen(false)}>Back</button>
+      </div>
+    </fieldset>
   )
 }
 
@@ -178,7 +254,7 @@ function Hear({ caseId, onError }) {
       .then((r) => new Audio(`data:audio/mpeg;base64,${r.mp3_base64}`).play(), (e) => onError(e.message))
       .finally(() => setBusy(false))
   }
-  return <button onClick={play} disabled={busy}>{busy ? '…' : 'Hear in Hindi'}</button>
+  return <button onClick={play} disabled={busy}>{busy ? 'Loading…' : 'Hear in Hindi'}</button>
 }
 
 // coordinator assistant: it can only propose; each proposal runs only when the coordinator clicks Confirm (D-18)
@@ -195,20 +271,26 @@ function Assistant({ act }) {
   const confirm = (p) => act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of })
     .then(() => setOut((o) => ({ ...o, proposals: o.proposals.filter((x) => x !== p) })))
   return (
-    <form onSubmit={ask} className="assistant">
-      <label htmlFor="q">Ask the assistant (it suggests; you decide)</label>
-      <input id="q" value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} />
-      <button disabled={busy || !q.trim()}>{busy ? 'Thinking…' : 'Ask'}</button>
+    <section className="panel">
+      <h2>Ask the assistant</h2>
+      <p className="muted">It reads the open cases and suggests. Nothing changes until you confirm.</p>
+      <form onSubmit={ask} className="ask">
+        <input aria-label="Question" value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} />
+        <button className="primary" disabled={busy || !q.trim()}>{busy ? 'Reading cases…' : 'Ask'}</button>
+      </form>
       {out && <p className="answer">{out.answer}</p>}
       {out?.proposals.map((p) => (
-        <p key={p.case_id + p.to} className="note">
-          Suggest: {p.action} #{p.case_id.slice(0, 6)}{p.of && ` (same as #${p.of.slice(0, 6)})`}: {p.reason}{' '}
-          <button type="button" onClick={() => confirm(p)}>Confirm</button>
-        </p>
+        <div key={p.case_id + p.to} className="proposal">
+          <p><strong>{p.action}</strong> {short(p.case_id)}{p.of && `, same as ${short(p.of)}`}: {p.reason}</p>
+          <button className="primary" type="button" onClick={() => confirm(p)}>Confirm {p.action}</button>
+        </div>
       ))}
-    </form>
+    </section>
   )
 }
+
+const COUNT_LABELS = { reported: 'Reported', delivered: 'In a shelter', still_open: 'Still open', cancelled: 'Cancelled',
+  duplicates: 'Duplicates', medical: 'Sick or injured', rechecks_scheduled: 'Re-checks', median_minutes_to_delivery: 'Median min to shelter' }
 
 function MorningReport() {
   const [r, setR] = useState(null)
@@ -219,17 +301,27 @@ function MorningReport() {
     api('/reports', { method: 'POST' }).then(setR, (e) => setR({ narrative: e.message })).finally(() => setBusy(false))
   }
   return (
-    <section className="report">
-      <h2>Morning report {r?.night_of && <span className="muted">(night of {r.night_of})</span>}</h2>
-      {r ? <p>{r.narrative}</p> : <p className="muted">No report yet. It is made at 06:00 IST.</p>}
-      {r?.counts && <p className="muted">Counts (from code): {Object.entries(r.counts)
-        .map(([k, v]) => `${k.replaceAll('_', ' ')} ${typeof v === 'object' && v ? JSON.stringify(v) : v}`).join(' · ')}</p>}
+    <section className="panel">
+      <h2>Morning report{r?.night_of && <span className="muted"> for the night of {r.night_of}</span>}</h2>
+      {r?.counts && (
+        <dl className="counts">
+          {Object.entries(COUNT_LABELS).filter(([k]) => r.counts[k] != null).map(([k, label]) => (
+            <div key={k}><dt>{label}</dt><dd>{r.counts[k]}</dd></div>
+          ))}
+        </dl>
+      )}
+      {[['Refused', r?.counts?.refusals], ['Shelter said no', r?.counts?.shelter_denials]].map(([label, why]) =>
+        why && Object.keys(why).length > 0 && (
+          <p key={label} className="muted">{label}: {Object.entries(why).map(([k, n]) => `${k} (${n})`).join(', ')}</p>
+        ))}
+      {r ? <p>{r.narrative}</p> : <p className="muted">Made every day at 06:00 IST.</p>}
+      {r?.counts && <p className="hint">Numbers are counted by code; the AI only writes the sentences.</p>}
       <button onClick={make} disabled={busy}>{busy ? 'Making…' : 'Make report now'}</button>
     </section>
   )
 }
 
-function Login({ onUser }) {
+function Login({ onUser, role }) {
   const [name, setName] = useState('')
   const [pw, setPw] = useState('')
   const [challenge, setChallenge] = useState(null)
@@ -248,15 +340,16 @@ function Login({ onUser }) {
     }
   }
   return (
-    <form onSubmit={submit}>
-      <p className="muted">Staff sign-in (crew, caretaker, coordinator). Spotters report without an account.</p>
+    <form onSubmit={submit} className="login">
+      <h2>Staff sign-in</h2>
+      <p className="muted">The {ROLES.find((r) => r.id === role)?.label.toLowerCase()} screen is for staff. Anyone can report without signing in.</p>
       {!challenge && (<><label htmlFor="user">Username</label>
         <input id="user" value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" /></>)}
       <label htmlFor="pw">{challenge ? 'New password' : 'Password'}</label>
       <input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)}
         autoComplete={challenge ? 'new-password' : 'current-password'} />
-      <button disabled={!pw || (!challenge && !name)}>{challenge ? 'Set password' : 'Sign in'}</button>
-      <p role="status">{msg}</p>
+      <button className="primary" disabled={!pw || (!challenge && !name)}>{challenge ? 'Set password' : 'Sign in'}</button>
+      <p role="status" className="hint">{msg}</p>
     </form>
   )
 }
@@ -294,72 +387,75 @@ function Board({ role, user }) {
     const send = (lat, lon) => api(`/crews/${crew}/route`, { method: 'POST', body: { lat, lon, seats: 6 } })
       .then(setRoute, (e) => setError(e.message))
     navigator.geolocation?.getCurrentPosition((p) => send(p.coords.latitude, p.coords.longitude),
-      () => setError('Location needed to plan the route'))
+      () => setError('Turn on location to plan the route'))
   }
+  const move = (c, to, extra) => act(`/cases/${c.case_id}/transition`, { to, ...extra })
   const actions = (c) => {
     if (role === 'crew') {
       if (['reported', 'triaged'].includes(c.state))
-        return <button onClick={() => claim(c)}>Claim</button>
+        return <button className="primary" onClick={() => claim(c)}>Take this case</button>
       if (c.crew_id !== crew || !CREW_NEXT[c.state]) return null
+      const next = CREW_NEXT[c.state]
       return (
         <>
-          {CREW_NEXT[c.state].map((to) => (
-            <button key={to} onClick={() => act(`/cases/${c.case_id}/transition`, { to })}>{to.replace('_', ' ')}</button>
-          ))}
-          <WithReason label="Refused to come" reasons={REFUSAL_REASONS} blanket
-            onSend={(b) => act(`/cases/${c.case_id}/transition`, { to: 'refused', ...b })} />
+          <button className="primary" onClick={() => move(c, next.to)}>{next.label}</button>
           <Hear caseId={c.case_id} onError={setError} />
+          <WithReason label="Refused to come" reasons={REFUSAL_REASONS} blanket onSend={(b) => move(c, 'refused', b)} />
         </>
       )
     }
     if (role === 'caretaker' && ['picked_up', 'rerouted'].includes(c.state))
       return (
         <>
-          <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'delivered' })}>Confirm arrival</button>
-          <WithReason label="Can't take" reasons={DENIAL_REASONS}
-            onSend={(b) => act(`/cases/${c.case_id}/transition`, { to: 'denied_at_shelter', ...b })} />
+          <button className="primary" onClick={() => move(c, 'delivered')}>Confirm arrival</button>
+          <WithReason label="Can't take" reasons={DENIAL_REASONS} onSend={(b) => move(c, 'denied_at_shelter', b)} />
         </>
       )
     if (role === 'coordinator' && ['refused', 'recheck_scheduled', 'denied_at_shelter'].includes(c.state))
-      return <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'cancelled' })}>Cancel</button>
+      return <button onClick={() => move(c, 'cancelled')}>Close case</button>
     if (role === 'coordinator' && ['reported', 'triaged'].includes(c.state))
       return (
         <>
           {c.duplicate_of?.[0] && (
-            <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'duplicate', of: c.duplicate_of[0] })}>
-              Confirm duplicate of #{c.duplicate_of[0].slice(0, 6)}
+            <button className="primary" onClick={() => move(c, 'duplicate', { of: c.duplicate_of[0] })}>
+              Same as {short(c.duplicate_of[0])}
             </button>
           )}
-          <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'cancelled' })}>Cancel</button>
+          <button onClick={() => move(c, 'cancelled')}>Not real: close</button>
         </>
       )
     return null
   }
+  const empty = role === 'caretaker' && mine ? 'Nobody is heading to your shelter right now.'
+    : role === 'crew' ? 'No open cases. New reports appear here within seconds.' : 'No open cases right now.'
   return (
     <>
       {role === 'crew' && (
-        <p>
-          Van <strong>{crew}</strong> <button onClick={planRoute}>Plan my route</button>
-        </p>
+        <div className="bar">
+          <span>Van <strong>{crew}</strong></span>
+          <button onClick={planRoute}>Plan my route</button>
+        </div>
       )}
       {role === 'crew' && route && (
-        <p className="note">
-          {route.order.length ? `Pickup order (${route.minutes} min by road): ` +
-            route.order.map((id) => '#' + id.slice(0, 6)).join(' → ') : 'No claimed cases.'}
-          {route.left_for_another_van.length > 0 && ` · Too many for 6 seats: #${route.left_for_another_van.map((id) => id.slice(0, 6)).join(', #')}`}
-        </p>
+        <ol className="route" aria-label={`Pickup order, ${route.minutes} min by road`}>
+          {route.order.length ? route.order.map((id) => <li key={id}>{short(id)}</li>) : <li>No cases taken yet</li>}
+          {route.order.length > 0 && <li className="muted">{route.minutes} min by road</li>}
+        </ol>
+      )}
+      {role === 'crew' && route?.left_for_another_van.length > 0 && (
+        <p className="side">Over 6 seats, leave for another van: {route.left_for_another_van.map(short).join(', ')}</p>
       )}
       {role === 'caretaker' && <MyShelter value={mine} onChange={pickShelter} />}
       {role === 'caretaker' && mine && (
-        <p className="note">
-          {incoming.length} incoming
-          {incoming.length > 0 && `, closest ${Math.min(...incoming.map((c) => c.destination.road_minutes))} min away by road`}
+        <p className="bar">
+          <span><strong>{incoming.length}</strong> incoming</span>
+          {incoming.length > 0 && <span className="muted">closest {Math.min(...incoming.map((c) => c.destination.road_minutes))} min away</span>}
         </p>
       )}
       {error && <p role="alert" className="error">{error}</p>}
       {role === 'coordinator' && <><Assistant act={act} /><MorningReport /></>}
       {['crew', 'coordinator'].includes(role) && <CaseMap cases={cases} />}
-      <CaseList cases={shown} actions={actions} />
+      <CaseList cases={shown} actions={actions} empty={empty} />
     </>
   )
 }
@@ -371,20 +467,22 @@ export default function App() {
   const mayUse = (r) => r === 'spotter' || user?.groups.includes(r) || user?.groups.includes('coordinator')
   return (
     <main>
-      <h1>Raat Rescue Ops</h1>
-      <p className="muted">
-        Demo build: all cases are staged by the team.
-        {user && <> Signed in as {user.name} <button onClick={() => { signOut(); setUser(null); setRole('spotter') }}>Sign out</button></>}
-      </p>
-      <nav aria-label="Role">
+      <header className="top">
+        <h1><span className="lamp" aria-hidden="true" />Raat Rescue Ops</h1>
+        {user && (
+          <p className="who">{user.name} <button className="link" onClick={() => { signOut(); setUser(null); setRole('spotter') }}>Sign out</button></p>
+        )}
+      </header>
+      <nav aria-label="Screen" className="roles">
         {ROLES.map((r) => (
-          <button key={r} aria-pressed={role === r} onClick={() => setRole(r)}>{r}</button>
+          <button key={r.id} aria-pressed={role === r.id} onClick={() => setRole(r.id)}>{r.label}</button>
         ))}
       </nav>
       {role === 'spotter' ? <Spotter />
-        : !user ? <Login onUser={setUser} />
-          : !mayUse(role) ? <p className="muted">Your login is not in the {role} group.</p>
+        : !user ? <Login onUser={setUser} role={role} />
+          : !mayUse(role) ? <p className="empty">Your login can't open this screen. Ask the control room to add you.</p>
             : <Board key={role} role={role} user={user} />}
+      <footer className="demo">Demo build: every case shown is staged by the team.</footer>
     </main>
   )
 }
