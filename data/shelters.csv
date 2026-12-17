@@ -1,0 +1,383 @@
+code,name,status,capacity,type,purpose,cluster,district,lat,lon
+001,"Delhi Gate (GF)-Handicapped, (FF & SF)-Children Drug Rehabilitation Centre",Active,150,RCC BUILDING,Drug addicts,Cluster-1,Central,28.642341758139,77.238889375174
+002,"Katra Maula Bux, Roshanara Road.",Active,310,RCC BUILDING,General,Cluster-4,Central,28.67036955,77.2009162
+003,Kabool Nagar Shahdra,Active,60,RCC BUILDING,General,Cluster-10,North East,28.6773037,77.2894055
+004,"Sarai Pipal Thala, 1st Floor, Adarsh Nagar",Active,200,RCC BUILDING,General,Cluster-16,North,77.1672,28.71963
+005,Shahzada Bagh,Active,220,RCC BUILDING,General,Cluster-4,Central,28.72668568,77.16776549
+006,S.P. Mukharjee Market,Active,70,RCC BUILDING,General,Cluster-4,Central,28.65216355,77.20389757
+007,Lahori Gate,Active,350,RCC BUILDING,General,Cluster-10,Central,77.2181,28.65771
+008,Raja Garden-08,Active,130,RCC BUILDING,General,Cluster-7,West,77.12438,28.6548
+009,R - Block Mangolpuri.,Active,190,RCC BUILDING,General,Cluster-16,North West,28.692429999999,77.085566666666
+010,Nizamuddin Basti near Hazrat Nizamuddin Dargah (F.F.),Active,300,RCC BUILDING,Women,Cluster-13,South East,28.591781666666,77.240886666666
+011,Fatehpuri Old Delhi Railway Station,Active,450,RCC BUILDING,General,Cluster-10,Central,77.22433,28.66077
+013,"Prop. NO. 10615, Jhandewalan Road",Active,90,RCC BUILDING,General,Cluster-3,Central,28.65129706,77.21088028
+014,"Property No. 10788-89, Jhandewalan, Road",Active,70,RCC BUILDING,General,Cluster-3,Central,77.21199,28.65112
+015,"Prop. No. 6108, Gali Ravi Dass",Active,100,RCC BUILDING,General,Cluster-3,Central,77.21393,28.65181
+016,"Gali Tel Mill, Nabi Karim",Active,80,RCC BUILDING,General,Cluster-3,Central,28.6515143,77.21395121
+018,"Community Hall, Regharpura, Karol Bagh (Ladies Shelter)",Active,110,RCC BUILDING,Women,Cluster-4,Central,77.18602,28.64868
+019,Nand Nagari,Active,120,PORTA CABIN,General,Cluster-10,Shahdara,28.69640205,77.31310376
+020,Kabir Basti Malka Ganj.,Active,110,RCC BUILDING,General,Cluster-5,Central,28.67325762,77.20891628
+021,Ist Floor community Hall Sarai Phoosh,Active,60,RCC BUILDING,General,Cluster-5,Central,28.66589833,77.21140562
+022,"Phool Mandi Building, Mori Gate",Active,250,RCC BUILDING,General,Cluster-5,Central,28.6616028,77.1390953
+023,759/1 Chabi Ganj Community center,Active,280,RCC BUILDING,General,Cluster-5,Central,28.66488381,77.22789303
+024,"Kotla Mubarakpur, Ground Floor, De-addiction (Men)",Active,80,RCC BUILDING,General,Cluster-13,South East,28.57484243,77.2237176
+025,"At Property No.1546-51/VIII.( Gali Borian, Ajmere Gate)",Active,120,RCC BUILDING,General,Cluster-3,Central,77.23611,28.64153
+026,Community Center Hanuman Mandir Yamuna Bazar (First Floor),Active,210,RCC BUILDING,Women,Cluster-9,Central,28.66226931,77.237259
+027,"Ganda Nallah (1st Floor) MCD Community Center, Kashmire Gate",Active,100,RCC BUILDING,General,Cluster-5,Central,28.66422039,77.2256287
+028,"Commercial Building, Motia Khan",Active,540,RCC BUILDING,General,Cluster-3,Central,28.65183907,77.2080388
+029,"Chamelian Road, 6562/XIV",Active,60,RCC BUILDING,General,Cluster-3,Central,28.65693544,77.20488414
+030,"Property No. 9090/XV, Gali No.2, Multani Dhanda, Pahar Ganj.",Active,30,RCC BUILDING,General,Cluster-3,Central,28.64631,77.210788333333
+032,"9386-87/XV, Pahar Ganj",Active,50,RCC BUILDING,General,Cluster-3,Central,28.65095029,77.21223154
+034,"L-Block, Pratap Nagar, Near Shastri Nagar",Active,220,RCC BUILDING,General,Cluster-4,Central,28.67060991,77.19537192
+035,"Kharian Mohalla, Roshanara Road.",Active,210,RCC BUILDING,Women,Cluster-4,Central,28.66850316,77.20292207
+036,"Kilokari Village near circle office, Ring Road",Active,90,RCC BUILDING,Families,Cluster-15,South East,77.26316,28.57724
+037,"Tank Road, Bapa Nagar, Karol Bagh.",Active,50,RCC BUILDING,General,Cluster-4,Central,77.1832,28.64993
+038,A-Block Motia Khan,Active,30,RCC BUILDING,General,Cluster-4,Central,28.647553333333,77.210046666666
+039,Padam Nagar,Active,20,RCC BUILDING,General,Cluster-4,Central,28.66764059,77.19147715
+041,"Sector-3, PH-I, Dwarka",Active,70,RCC BUILDING,General,Cluster-6,South West,28.60840432,77.05198156
+042,"Sector-3, PH-II, Dwarka",Active,70,RCC BUILDING,Women,Cluster-6,South West,28.61203693,77.0435881
+043,"Sector-1, Dwarka",Active,70,RCC BUILDING,General,Cluster-6,South West,77.07211,28.59398
+045,Bawana Relocation Scheme Block E Bawana.,Active,70,RCC BUILDING,General,Cluster-16,North,77.05312,28.80496
+046,"Rohini Sector-26, Rohini",Active,70,RCC BUILDING,General,Cluster-16,North West,77.11242,28.73981
+048,Site & Services Plots at HMP Khayala,Active,50,RCC BUILDING,General,Cluster-7,West,77.10831,28.65947
+049,"At open air theater Community Hall at 2541-51/VIII, Gali Lajpat, Shankar Gali.",Active,130,RCC BUILDING,General,Cluster-11,Central,77.22837,28.64367
+050,Kasturba Nagar Shahdara Near Cremation Ground,Active,110,RCC BUILDING,General,Cluster-10,Shahdara,28.6708578,77.300312
+051,"At property No.2819/VIII, Turkman Gate, Gali Shanker",Active,20,RCC BUILDING,Women,Cluster-9,Central,77.22852,28.64356
+053,"At property No.797/VIII, Kundewalan.",Active,40,RCC BUILDING,General,Cluster-11,Central,77.2241,28.64313
+054,"3329-30/XI., Delhi Gate",Active,50,RCC BUILDING,General,Cluster-11,Central,28.642296535211,77.239446362109
+055,"Block-III Dakshinpuri, (F.F.) Near Thana Amedkar Road (Drug addicts)",Active,110,RCC BUILDING,Drug addicts,Cluster-14,South,28.52305169,77.23950018
+056,"At Ist floor property no.1675/VIII, Himmat Garh.",Active,20,RCC BUILDING,General,Cluster-3,Central,77.23606,28.64146
+058,811/1 Kashmere Gate,Active,20,RCC BUILDING,Children,Cluster-12,Central,28.66345692,77.22846559
+059,Aruna colony Majnu ka Tilla Community Hall,Active,100,RCC BUILDING,General,Cluster-5,North,77.22536,28.69895
+062,"Sunlight Colony-I, Community Hall",Active,90,RCC BUILDING,General,Cluster-15,South East,77.26266,28.57974
+063,Community Hall Kalkaji,Active,80,RCC BUILDING,General,Cluster-15,South East,28.53036967,77.25718014
+064,"F-Block, New Seemapuri",Active,50,RCC BUILDING,General,Cluster-10,Shahdara,28.68694851,77.3280843
+065,"Kotla Mubrakpur, First Floor (Drug addicts)",Active,80,RCC BUILDING,Drug addicts,Cluster-13,South East,77.22376,28.57489
+066,"Hall No. 4, Fatehpuri",Active,150,RCC BUILDING,General,Cluster-10,Central,77.22473,28.66076
+067,Night Shelter Bldg. Extn at R Block Mangolpuri,Active,150,RCC BUILDING,General,Cluster-16,North West,28.692429999999,77.085566666666
+068,Azad Pur BVK,Active,70,RCC BUILDING,General,Cluster-16,North,28.688844,77.1924608
+069,Trilokpuri BVK Block 31 mear Gas Godwn,Active,40,RCC BUILDING,General,Cluster-12,East,28.59845029,77.30541172
+070,"Seelampur BVK, Kabari Market.",Active,80,RCC BUILDING,General,Cluster-11,North East,28.67605792,77.26924079
+071,Vishwas Nagar BVK Sanjay Amar Colony,Active,40,RCC BUILDING,General,Cluster-10,Shahdara,28.66906478,77.30323371
+072,BVK D-4 Block Sultanpuri.,Active,30,RCC BUILDING,General,Cluster-16,North West,77.07457,28.69885
+074,"BVK Goyala Diary, Near Dwarka",Active,50,RCC BUILDING,General,Cluster-6,South West,28.57911967,77.02272868
+075,Khazan Basti Maya Puri,Active,80,RCC BUILDING,General,Cluster-6,West,28.615390254105,77.115778135182
+076,"BVK (Ist Floor) Water Tank No.2 Udyog Nagar, Peeragarhi",Active,90,RCC BUILDING,Children,Cluster-12,West,77.08949,28.68158
+077,Gokalpuri,Active,50,RCC BUILDING,General,Cluster-11,North East,28.7031211,77.28281732
+078,"Sarai Pipal Thala, 2nd Floor (Shifted from Parcel House, Adarsh Nagar)",Active,200,RCC BUILDING,Children,Cluster-12,North,77.16732,28.71433
+080,GTB chowk Near GTB Hospital,Active,50,PORTA CABIN,General,Cluster-10,Shahdara,28.70529069,77.26821298
+081,Majnu ka Tilla,Active,50,PORTA CABIN,General,Cluster-5,North,28.69834739,77.22443184
+083,"At Himmat Garh, Ram Leela Ground.",Active,50,PORTA CABIN,General,Cluster-3,Central,28.64304428034,77.227396174232
+084,Bangla Sahib for Male,Active,50,PORTA CABIN,General,Cluster-13,New Delhi,77.20935,28.62786
+085,Bangla Sahib-1,Active,50,PORTA CABIN,Women,Cluster-13,New Delhi,77.20932,28.62769
+086,Lodhi Road near Indian Social Institute,Active,50,PORTA CABIN,Women,Cluster-13,South East,28.58955215,77.22779031
+088,"Nehru Place, Opposite MTNL exchange",Active,50,PORTA CABIN,General,Cluster-15,South,28.550444,77.2545642
+089,Mori Gate- BVK,Active,50,RCC BUILDING,Children,Cluster-12,Central,77.2198,28.66374
+090,"District Centre, Behind Hilton Hotel, Janak puri",Active,50,PORTA CABIN,General,Cluster-6,South West,77.0797,28.62733
+091,Safdarjung Near Safdarjang Airport Flyover,Active,50,PORTA CABIN,Families,Cluster-14,New Delhi,77.21135,28.58023
+092,Sabzi Mandi Tilak Nagar TNS 1,Active,50,PORTA CABIN,General,Cluster-7,West,77.09774,28.63911
+093,"Hari Nagar, Beri Wala Bagh",Active,50,PORTA CABIN,General,Cluster-6,West,28.632229368,77.110545700576
+094,"Munirka near Masjid Sec.- 4, R. K. Puram (Ladies)",Active,50,PORTA CABIN,Women,Cluster-14,New Delhi,28.55283206,77.18101067
+095,"Shakarpur (Laxmi Nagar) Near Railway flyover, Akshardham",Active,50,PORTA CABIN,General,Cluster-12,East,77.27689,28.62318
+096,"Mansarover Park-1, Lal Bagh",Active,50,PORTA CABIN,General,Cluster-10,North East,28.67486101,77.29811305
+098,Yamuna Bazar Old Bridge,Active,50,PORTA CABIN,General,Cluster-9,Central,77.24495,28.6614
+099,Jama Masjid-1,Active,50,PORTA CABIN,Women,Cluster-9,Central,28.650719133681,77.236082096273
+101,Jama Masjid (ii) Male,Active,50,PORTA CABIN,General,Cluster-9,Central,28.651901146036,77.236041552277
+104,Gurudwara Bangla Sahib,Active,50,PORTA CABIN,General,Cluster-13,New Delhi,77.20929,28.62797
+106,"Hayaat Hotel, R.K. Puram opp. Fire Station",Active,50,PORTA CABIN,General,Cluster-14,New Delhi,77.18324,28.56884
+107,Okhla Modi Mill behind TATA Indicom,Active,50,PORTA CABIN,General,Cluster-14,South East,28.5568791,77.26835762
+108,"Kela Godown, Azadpur opp Fortis hospital Shalimar Bagh",Active,50,PORTA CABIN,General,Cluster-5,North West,77.16805,28.71139
+110,"Nilothi Extension near fish market, Near Dwarka",Active,50,PORTA CABIN,General,Cluster-6,West,28.638825416564,77.06107199192
+111,"Chilla Goan dist Centre, Hilton Hotel (Mayur Vihar)",Active,50,PORTA CABIN,General,Cluster-12,East,28.590781,77.2983822
+112,"Nasirpur, Near Dwarka",Active,50,PORTA CABIN,General,Cluster-6,South West,28.6018824,77.0922608
+113,Jama Masjid ( iii ) Family,Active,50,PORTA CABIN,Families,Cluster-9,Central,28.651836120132,77.236104607025
+114,Jama Masjid-IV,Active,50,PORTA CABIN,Families,Cluster-9,Central,28.650581439602,77.236151917103
+116,Hanuman Mandir Yamuna Bazar,Active,50,PORTA CABIN,General,Cluster-9,Central,28.66101821,77.23753759
+117,"Raza Bazar, Bangla Sahib",Active,50,PORTA CABIN,Families,Cluster-13,New Delhi,77.20916,28.62783
+118,"Nangli Khadar, Near Ramchirtr Manas temple Near Mayur vihar",Active,50,PORTA CABIN,General,Cluster-12,East,28.59768477,77.27929896
+119,Raja Garden-119,Active,50,PORTA CABIN,Women,Cluster-7,West,77.12451,28.65487
+122,"Taimur Nagar, Okhla near Dhobi Ghat",Active,50,PORTA CABIN,General,Cluster-14,South East,77.29163,28.56782
+124,Wajirpur Industrial Area,Active,50,PORTA CABIN,General,Cluster-16,North,28.70546736,77.17437009
+125,"Mansrover Park-2, Lal Bagh",Active,50,PORTA CABIN,Women,Cluster-10,North East,28.6748913,77.29815762
+127,Kalkaji Mandir,Active,50,PORTA CABIN,Women,Cluster-15,South East,28.55088304,77.25852605
+128,"Nehru Place 1, Metro Station",Active,50,PORTA CABIN,General,Cluster-15,South,28.5524954,77.24766873
+129,"Nehru Place 2, Metro Station",Active,50,PORTA CABIN,General,Cluster-15,South,28.55248634,77.24768441
+130,"Geeta Colony, Shamsan Ghat",Active,50,PORTA CABIN,General,Cluster-12,East,77.26386,28.65398
+131,Akshardham Temple near Metro Station,Active,50,PORTA CABIN,Families,Cluster-12,East,28.62051843,77.27818647
+132,Shastri Park (Red Light),Active,50,PORTA CABIN,General,Cluster-11,North East,28.67173143,77.25605826
+136,Mori Gate Gole Chakar,Active,50,PORTA CABIN,General,Cluster-5,Central,28.66538918,77.22210035
+137,"Raja Garden -II Near Raja Garden Chowk, Opposite City Square Mall.",Active,50,PORTA CABIN,Families,Cluster-7,West,77.12429,28.65062
+138,"Kali Mandir, Sector - 3 Rohini for Men",Active,50,PORTA CABIN,General,Cluster-16,North West,28.6982198,77.1157515
+141,Ram Lila Ground Nand Nagri,Active,50,PORTA CABIN,General,Cluster-10,Shahdara,77.3076,28.68952
+142,Opp. Mayur Vihar metro station yamuna khadar,Active,50,PORTA CABIN,General,Cluster-12,East,28.59052505,77.28617273
+143,"Sector-12, Dwarka",Active,50,PORTA CABIN,General,Cluster-6,South West,28.5927135,77.0400769
+144,Madipur Sajjan Park,Active,50,PORTA CABIN,General,Cluster-7,West,77.11952,28.66762
+145,"Ganesh Nagar near Mother Dairy, Laxmi Nagar",Active,50,PORTA CABIN,General,Cluster-12,East,28.62217177,77.28538037
+146,Panchsheel Garden Shahdra,Active,50,PORTA CABIN,General,Cluster-11,North East,28.67575683,77.27984914
+150,"Nangli Chilla Khadar Village, Near Mayur Vihar",Active,50,PORTA CABIN,General,Cluster-12,East,28.5905721,77.28571747
+160,Jama Masjid,Active,50,PORTA CABIN,General,Cluster-9,Central,28.651889360757,77.235982294066
+161,Mori Gate Terminal - 1,Active,70,PORTA CABIN,General,Cluster-5,Central,28.66666709,77.22490296
+175,Sabzi Mandi Tilak Nagar TNS-2,Active,70,PORTA CABIN,General,Cluster-7,West,77.09783,28.63902
+176,Plot No.1 and 2 Asaf Ali Road near Police Bhawan,Active,290,RCC BUILDING,Disabled Person,Cluster-3,Central,28.643206263499,77.229871715339
+177,Priyadarshnay Colony Yamuna Bazar,Active,60,RCC BUILDING,General,Cluster-9,Central,28.66235025,77.23733766
+178,Community center Parda Bagh (IInd Floor),Active,160,RCC BUILDING,Drug addicts,Cluster-14,Central,28.649756666666,77.239736666666
+179,Rohini Avantika Sector 1 Ground Floor,Active,50,RCC BUILDING,General,Cluster-16,North West,28.70344095,77.0995455
+180,BVK Raghubir Nagar (F Block Ext. Khayala near G.G.S. Hospital),Active,70,RCC BUILDING,General,Cluster-7,West,77.10602,28.65398
+181,A- Block JJR Colony Sultanpuri,Active,120,RCC BUILDING,Families,Cluster-16,North West,28.694443333333,77.073435
+182,"Community Hall at A, B & C Block Mangolpuri",Active,100,RCC BUILDING,General,Cluster-16,North West,28.6936909,77.0918891
+183,Community Hall at P-1 Block Sultanpuri,Active,25,RCC BUILDING,General,Cluster-16,North West,28.70143423,77.0832661
+191,Kabir Basti near Subzi Mandi Police Station (Women),Active,100,RCC BUILDING,Recovery Shelter,Others,North,28.6731734,77.20893596
+192,"IFC, Pocket C, Ghazipur",Active,160,RCC BUILDING,General,Cluster-12,East,77.32933,28.61998
+193,Sector-22 Rohini Ground Floor,Active,50,RCC BUILDING,General,Cluster-16,North West,77.06110236,28.71408811
+194,"Dwarka, Sector-3, Phase-III, Second Floor",Active,150,RCC BUILDING,General,Cluster-6,South West,,
+195,"Dwarka, Sector-3, Phase-III, Third Floor (Family)",Active,150,RCC BUILDING,Families,Cluster-6,South West,,
+196,"Geeta Colony, Ground Floor",Active,104,RCC BUILDING,General,Cluster-12,East,,
+197,"Geeta Colony, Third Floor (Family)",Active,104,RCC BUILDING,Families,Cluster-12,East,,
+198,Nizamuddin Basti near Hazrat Nizamuddin Dargah (G.F.),Active,123,RCC BUILDING,Families,Cluster-13,South East,28.591781666666,77.240886666666
+201,Shastri Park (Theka) Near Wine Soap,Active,50,PORTA CABIN,General,Cluster-11,North East,28.589385,77.0667742
+202,Pushta Usmanpur Opp. Jag Pravesh Hospital (Women),Active,50,PORTA CABIN,Women,Cluster-11,North East,28.67727779,77.26219878
+203,Pusta Usmanpur near DDA Park.,Active,50,PORTA CABIN,General,Cluster-11,North East,28.67582727,77.25965166
+204,Chand Cinema Kalyanvas,Active,50,PORTA CABIN,General,Cluster-12,East,28.61294961,77.31085653
+205,Near DLF corner road no - 70 new seemapuri,Active,50,PORTA CABIN,General,Cluster-10,Shahdara,28.69322488,77.32750637
+206,"Kali Mandir, Sec-3, Rohini",Active,50,PORTA CABIN,Women,Cluster-16,North West,28.697405,77.114823333333
+207,At New Delhi Railway Station near LNJP.,Active,50,PORTA CABIN,General,Cluster-9,Central,28.640328996017,77.232998998524
+209,Jama Masjid-5,Active,50,PORTA CABIN,Families,Cluster-9,Central,28.651836120132,77.236104607025
+210,Mori Gate Terminal - 2,Active,50,PORTA CABIN,General,Cluster-5,Central,28.66666641,77.22484411
+211,Porta Cabin Idgah Telephone Exchange,Active,50,PORTA CABIN,General,Cluster-3,Central,28.65442894,77.20353107
+212,Near MAX Hospital Badli Mor,Active,50,PORTA CABIN,General,Cluster-16,North,28.727521742135,77.150450290616
+213,Badarpur Border Near Toll Plaza,Active,50,PORTA CABIN,General,Cluster-14,South East,28.4902,77.3007
+214,Anand Vihar -1 (Male),Active,50,PORTA CABIN,General,Cluster-11,Shahdara,28.64335614,77.31618172
+215,Yamuna Bajar Near Hanuman Mandir,Active,50,PORTA CABIN,General,Cluster-9,Central,28.6629468,77.23690164
+218,Near Sai Baba Mandir Lodhi road,Active,50,PORTA CABIN,Families,Cluster-13,South East,28.58947236,77.22784109
+220,"Munirka near Masjid Sec.- 4, R. K. Puram (Men)",Active,50,PORTA CABIN,General,Cluster-14,New Delhi,28.55304461,77.1809127
+221,At Ram Lila Ground ( Himmat Garh).,Active,50,PORTA CABIN,General,Cluster-3,Central,28.643333189656,77.227191808416
+222,Sabzi Mandi Tilak Nagar TNS-3,Active,50,PORTA CABIN,General,Cluster-7,West,77.09788,28.63913
+223,Near Britainia Chowk,Active,50,PORTA CABIN,General,Cluster-7,North West,28.68331863,77.14774571
+224,Uttam Nagar East,Active,50,PORTA CABIN,General,Cluster-6,South West,28.62829682,77.07484394
+225,Pusta Ushmanpur opp. Jag Pravesh Hospital,Active,50,PORTA CABIN,General,Cluster-11,North East,28.6772849,77.26207887
+226,Near Britainia Chowk,Active,70,PORTA CABIN,Families,Cluster-7,North West,28.68317,77.147691666666
+228,Behind Hanuman Mandir,Active,50,PORTA CABIN,General,Cluster-9,Central,28.66108996,77.23741687
+229,"Sector-10, Dwarka",Active,50,PORTA CABIN,General,Cluster-6,South West,28.60840827,77.05207919
+230,"Dhouli Piao, Vikaspuri",Active,50,PORTA CABIN,General,Cluster-6,South West,28.628337979316,77.074912190437
+233,Bangla Sahib Gurudwara Site-5,Active,50,PORTA CABIN,Families,Cluster-13,New Delhi,77.20966,28.62767
+234,Bangla Sahib Gurudwara Site-6,Active,50,PORTA CABIN,Women,Cluster-13,New Delhi,77.20942,28.62741
+236,Sarai Kale Khan Near Bus Terminal Pota Cabin No. 2 (Parking Side),Active,180,PORTA CABIN,Families,Cluster-15,South East,28.588171666666,77.256288333333
+237,Leprosy colony Siriniwaspuri (3 Nos Cabins),Active,50,PORTA CABIN,General,Cluster-15,South,77.25122,28.56274
+238,Opp. Chattarpur Mandir (4 Nos Cabins),Active,50,PORTA CABIN,General,Cluster-15,South,28.508438333333,77.18536
+242,Anand Vihar -2 (Female),Active,50,PORTA CABIN,Women,Cluster-11,Shahdara,28.64336427,77.31619892
+243,Geeta Ghat-1 Yamuna Bank Near Monestory Ring Road,Active,210,PORTA CABIN,Recovery Shelter,Others,Central,28.67598342,77.23149958
+244,Geeta Ghat-2 Yamuna Bank Near Monestory Ring Road,Active,210,PORTA CABIN,General,Others,Central,28.67595492,77.23145479
+245,Munirka (Family),Active,50,PORTA CABIN,Families,Cluster-14,New Delhi,28.55308305,77.18091156
+246,Jasola Opposite Church,Active,50,PORTA CABIN,General,Cluster-14,South East,77.2884527,28.54783381
+248,Sabzi Mandi Tilak Nagar TNS-4,Active,70,PORTA CABIN,General,Cluster-7,West,28.494523242115,77.164864093065
+249,"Sarai Kale Khan in Parking, Double Storey at Ground Floor (Recovery Shelter)",Active,50,PORTA CABIN,Recovery Shelter,Cluster-14,South East,77.2563,28.58813
+250,Sarai Kale Khan in Parking,Active,150,PORTA CABIN,Families,Cluster-15,South East,77.2563,28.58813
+251,"Sarai Kale Khan in Parking, Double Storey at 1st Floor",Active,50,PORTA CABIN,General,Cluster-15,South East,77.2563,28.58813
+252,"Porta Cabin-1, Dangal Maidan Parking near Town Hall Chandni Chowk.",Active,100,PORTA CABIN,General,Cluster-4,Central,,
+253,"Porta Cabin-2, Dangal Maidan Parking near Town Hall Chandni Chowk.",Active,130,PORTA CABIN,General,Cluster-4,Central,,
+254,Sarai Kale Khan in Parking (Family),Active,50,PORTA CABIN,Families,Cluster-15,South East,,
+255,Sarai Kale Khan in Parking (Family),Active,100,PORTA CABIN,Families,Cluster-15,South East,,
+258,"Sector 9, Dwarka",Active,50,PORTA CABIN,General,Cluster-6,South West,0.0,0.0
+259,"Nangloi Railway Station, Nangloi Phase-II",Active,100,PORTA CABIN,General,Cluster-16,North West,,
+501,"AIIMS near Footover Bridge Gate No.3, Opposite Side",Active,20,TENT,General,Cluster-14,New Delhi,,
+502,Sarai Kale Khan Parking Side near NS 662,Active,20,TENT,General,Cluster-15,South East,,
+505,Raja Garden under flyover 1,Active,20,TENT,General,Cluster-7,,,
+507,Nehru Place DDA Park near Flyover,Active,20,TENT,General,Cluster-15,South,,
+509,Okhla Mandi-1 opposite Modi Flour Mill,Active,20,TENT,General,Cluster-14,South East,0.0,0.0
+520,Deepali Chowk Rohini,Active,20,TENT,General,Cluster-16,North West,77.130588,28.704574
+536,AIIMS Behind Hanger,Active,20,TENT,General,Cluster-14,New Delhi,77.21348,28.5651
+539,Nizamuddin near Flyover Tikona Park-1,Active,20,TENT,General,Cluster-13,South East,,
+540,Jama Masjid Meena Bazar 1,Active,20,TENT,Families,Cluster-2,Central,77.236023,28.652065
+544,Britannia Chowk near NS 223,Active,10,TENT,Families,Cluster-7,North West,,
+546,Bangla Sahib Gurudwara 1,Active,20,TENT,General,Cluster-13,New Delhi,,
+547,Bangla Sahib Gurudwara 2,Active,20,TENT,General,Cluster-13,New Delhi,,
+550,"AIIMS near Footover Bridge, Gate No.3 (Opposite Side)",Active,20,TENT,General,Cluster-14,New Delhi,,
+555,Old Yamuna Bridge (Iron Brigde) behind NS 98,Active,20,TENT,General,Cluster-9,North East,,
+557,Nizamuddin near Flyover Tikona Park-2,Active,20,TENT,General,Cluster-13,South East,,
+564,GTB Hospital-1,Active,20,TENT,General,Cluster-10,Shahdara,,
+571,Bangla Sahib Gurudwara 7,Active,20,TENT,General,Cluster-13,New Delhi,,
+574,AIIMS near Metro Station Gate No.2,Active,20,TENT,General,Cluster-14,New Delhi,77.207988,28.566572
+575,AIIMS Gate No.4 - 1,Active,20,TENT,General,Cluster-14,New Delhi,77.207749,28.563815
+576,Jama Masjid Meena Bazar 2,Active,20,TENT,General,Cluster-2,Central,,
+579,AIIMS near Metro Station Gate No.4,Active,20,TENT,General,Cluster-14,New Delhi,77.207777,28.563832
+581,"Lal Bahadur Shastri Hospital, Khichripur",Active,20,TENT,General,Cluster-12,East,,
+582,Sarai Kale Khan (Parking Side)-1 near NS 662,Active,20,TENT,General,Cluster-15,South East,,
+584,AIIMS Metro Gate No.2,Active,30,TENT,General,Cluster-14,New Delhi,,
+588,GTB Hospital-2,Active,20,TENT,General,Cluster-10,Shahdara,,
+591,Welcome-1 near Metro Station,Active,20,TENT,General,Cluster-10,North East,,
+600,"AIIMS near Footover Bridge, Gate No. 3",Active,20,TENT,General,Cluster-14,New Delhi,,
+601,"AIIMS near Footover Bridge, Gate No.3",Active,20,TENT,General,Cluster-14,New Delhi,,
+605,Bangla Sahib Gurudwara 8,Active,20,TENT,General,Cluster-13,New Delhi,,
+608,"AIIMS Safdarjung Road Side outside Raj Griha Vishram Sadan, Gate No. 5",Active,20,TENT,,Cluster-14,New Delhi,,
+609,Asif Ali Road Plot No.1 & 2 Police Station,Active,30,TENT,General,Cluster-1,Central,77.22488,28.64549
+614,Sant Nagar near Red Light,Active,20,TENT,General,Cluster-15,South East,77.25849,28.55094
+616,Lalita Park near Flyover DM Office East Pusta Road Geeta Colony,Active,20,TENT,General,Cluster-12,East,,
+618,Delhi Police Apartment Noida Link Road,Active,20,TENT,General,Cluster-12,East,,
+619,AIIMS near Gate No.3,Active,20,TENT,General,Cluster-14,New Delhi,,
+620,AIIMS near Gate No.3,Active,20,TENT,General,Cluster-14,New Delhi,,
+621,AIIMS near HANGER (Behind Hanger),Active,20,TENT,General,Cluster-14,New Delhi,,
+622,AIIMS near Footover Bridge Gate No.3,Active,20,TENT,General,Cluster-14,New Delhi,,
+626,"Haj Manzil, Asaf Ali Road (Basement & Ground Floor).",Active,230,TEMPORARY BUILDING,General,Cluster-10,Central,,
+628,Community Hall at Parda Bagh (Ground Floor).,Active,30,TEMPORARY BUILDING,General,Cluster-14,Central,,
+629,"Community Hall at 759/Ward-I, Chabi Ganj (1st & 2nd Floor).",Active,100,TEMPORARY BUILDING,General,Cluster-5,Central,28.66488381,77.22789303
+630,CFC at Phool Mandi (1st & 2nd Floor).,Active,100,TEMPORARY BUILDING,General,Cluster-5,Central,28.6616028,77.1390953
+635,Munirka Near R.K. Puram SEC.3,Active,20,TENT,General,Cluster-14,South,,
+637,LNJP Hospital,Active,20,TENT,General,Cluster-1,Central,,
+638,Noida Link Road Mayur Vihar Phase-I,Active,20,TENT,General,Cluster-12,East,,
+639,IIT Flyover East,Active,20,TENT,,Cluster-14,South,,
+640,"Geeta Colony, Shamshan Ghat",Active,20,TENT,General,Cluster-12,East,,
+641,Ganesh Nagar,Active,10,TENT,General,Cluster-12,East,,
+642,Chand Cinema,Active,20,TENT,General,Cluster-12,East,,
+644,Avantika Rohini,Active,10,TENT,General,Cluster-16,North West,,
+650,Parda Bagh,Active,20,TENT,General,Cluster-14,Central,,
+652,Kali Mandir Sector-3 Rohini.,Active,20,TENT,,Cluster-16,North West,,
+653,Kali Mandir Sector-3 Rohini.,Active,20,TENT,General,Cluster-16,North West,,
+655,D-4 Sultanpuri BVK Courtyard NS-72,Active,20,TENT,General,Cluster-16,North West,,
+656,Ramleela Maidan Jalebi Chowk Sultanpuri Mazra.,Active,20,TENT,General,Cluster-16,North West,,
+657,A Block Sultanpuri Courtyard NS 181,Active,20,TENT,General,Cluster-16,North West,,
+661,Nizamuddin near Flyover Tikona Park-3,Active,20,TENT,General,Cluster-13,South East,,
+662,Sarai Kale Khan Parking Side Hanger.,Active,60,TENT,General,Cluster-15,South East,,
+664,Raja Garden under flyover 2,Active,20,TENT,General,Cluster-7,West,,
+667,Bangla Sahib Gurudwara 3,Active,20,TENT,,Cluster-13,New Delhi,,
+668,Bangla Sahib Gurudwara 4,Active,20,TENT,General,Cluster-13,New Delhi,,
+669,Nizamuddin near Flyover Tikona Park-4,Active,20,TENT,Families,Cluster-13,South East,,
+671,Chatterpur NS 238,Active,20,TENT,General,Cluster-15,South,,
+672,Kalkaji Mandir 1,Active,40,TENT,General,Cluster-15,South East,,
+673,Kalkaji Mandir 2 near Kalkaji Metro Station,Active,20,TENT,General,Cluster-15,South East,,
+674,Modi Floor Mill-1 near T.C.S under flyover Mathura Road,Active,20,TENT,General,Cluster-14,South East,,
+675,Okhla Mandi-2,Active,20,TENT,General,Cluster-14,South,,
+676,Lodhi Road-1 Footover Bridge Sai Baba Temple,Active,20,TENT,General,Cluster-13,South East,,
+679,Mori Gate Terminal Khoa Mandi near NS 210,Active,20,TENT,General,Cluster-5,Central,,
+681,Asaf Ali Road Opposite Delhi Stock Exchange,Active,20,TENT,General,Cluster-1,Central,,
+685,"Jama Masjid, Meena Bazar (Hanger)",Active,60,TENT,General,Cluster-2,Central,,
+687,A B & C Block Mangolpuri,Active,20,TENT,General,Cluster-16,North West,,
+691,"Anand Vihar, ISBT",Active,20,TENT,General,Cluster-11,Shahdara,,
+693,Delhi Gate 1 Asaf Ali Road (Stock Exchange),Active,20,TENT,General,Cluster-1,Central,,
+695,Bangla Sahib Gurudwara 5,Active,20,TENT,General,Cluster-13,New Delhi,,
+696,Bangla Sahib Gurudwara 6,Active,20,TENT,General,Cluster-13,New Delhi,,
+697,Sant Nagar,Active,20,TENT,General,Cluster-15,South East,,
+698,Nehru Place DDA Park,Active,20,TENT,General,Cluster-15,South,,
+701,Dwarka Sector-3 Phase-III Ground Floor,Active,150,SPECIAL DRIVE,General,Cluster-6,South West,,
+702,Dwarka Sector-3 Phase-III First Floor,Active,150,SPECIAL DRIVE,General,Cluster-6,South West,,
+703,Geeta Colony First Floor,Active,104,SPECIAL DRIVE,General,Cluster-12,East,,
+704,Geeta Colony Second Floor,Active,104,SPECIAL DRIVE,General,Cluster-12,East,,
+705,Bikaji Kama Place Opposite Hayat Hotel,Active,20,TENT,General,Cluster-14,New Delhi,,
+706,R. K. Puram Near Hayat Hotel,Active,20,TENT,General,Cluster-14,New Delhi,,
+707,Old Yamuna Bridge 2,Active,20,TENT,General,Cluster-9,North East,,
+708,Pandav Nagar,Active,20,TENT,General,Cluster-12,East,,
+709,Badarpur near Girl School (NTPC),Active,20,TENT,General,Cluster-14,South East,,
+710,IHBAS Mental Hospital-1 near GTB Hospital,Active,20,TENT,General,Cluster-10,Shahdara,,
+711,Mayur Vihar Phase-I near Metro Station,Active,20,TENT,General,Cluster-12,East,,
+712,R.K. Puram Sector 12 near Vasant Vihar,Active,20,TENT,General,Cluster-14,New Delhi,,
+713,Old Yamuna Bridge 3,Active,20,TENT,General,Cluster-9,North East,,
+714,Old Yamuna Bridge 4,Active,20,TENT,General,Cluster-9,North East,,
+717,Holiday Inn Hotel Mayur Vihar,Active,20,TENT,General,Cluster-12,East,,
+722,Badarpur MCD Toll Plaza near NS 213,Active,20,TENT,General,Cluster-14,South East,0.0,0.0
+727,R.K. Puram Sector 12 near Auxilium Convent School,Active,20,TENT,General,Cluster-14,New Delhi,,
+728,Lodhi Road-2 near Bus Stop Sai Baba Temple,Active,20,TENT,General,Cluster-13,South East,,
+730,Rohini Avantika Sector 1 First Floor,Active,50,SPECIAL DRIVE,General,Cluster-16,North West,,
+731,Rohini Avantika Sector 1 Second Floor,Active,50,SPECIAL DRIVE,General,Cluster-16,North West,,
+732,Rohini Avantika Sector 1 Third Floor,Active,50,SPECIAL DRIVE,General,Cluster-16,North West,,
+733,Sector-22 Rohini First Floor,Active,50,SPECIAL DRIVE,General,Cluster-16,North West,,
+734,Sector-22 Rohini Second Floor,Active,50,SPECIAL DRIVE,General,Cluster-16,North West,,
+735,Sector-22 Rohini Third Floor,Active,50,SPECIAL DRIVE,General,Cluster-16,North West,,
+736,Kalkaji Mandir 3,Active,20,TENT,General,Cluster-15,South East,,
+739,Modi Floor Mill-2,Active,20,TENT,General,Cluster-14,South East,,
+740,Okhla Mandi-3,Active,20,TENT,General,Cluster-14,South,,
+741,AIIMS near Yusuf Sarai,Active,20,TENT,General,Cluster-14,New Delhi,,
+742,Lodhi Road-3 near Sai Baba Mandir,Active,20,TENT,General,Cluster-13,South East,,
+743,Nizamuddin near Flyover Tikona Park-5,Active,20,TENT,General,Cluster-13,South East,,
+744,Welcome-4,Active,20,TENT,General,Cluster-10,North East,,
+745,Chacha Nehru Hospital near Geeta Colony Flyover,Active,20,TENT,General,Cluster-12,East,,
+746,Chacha Nehru Hospital near Petrol Pump,Active,20,TENT,Families,Cluster-12,East,,
+747,Under DND Flyover Mayur Vihar,Active,20,TENT,General,Cluster-12,East,,
+748,IHBAS Mental Hospital-2 near GTB Hospital,Active,20,TENT,General,Cluster-10,Shahdara,,
+752,B Block Mangolpuri,Active,20,TENT,General,Cluster-16,North West,,
+754,Keshav Puram near Britannia Chowk,Active,20,TENT,General,Cluster-7,North West,,
+755,Britannia Chowk near NS 226,Active,20,TENT,General,Cluster-7,North West,,
+756,Aruna colony Majnu ka Tilla First Floor,Active,50,TEMPORARY BUILDING,General,Cluster-5,North,77.22536,28.69895
+757,A-Block Motia Khan First Floor,Active,30,TEMPORARY BUILDING,General,Cluster-4,Central,28.647553333333,77.210046666666
+758,Sarai Basti Ground Floor,Active,40,TEMPORARY BUILDING,General,Cluster-4,Central,,
+759,Welcome-5,Active,20,TENT,General,Cluster-10,North East,,
+761,Gulabi Bagh 1 near Pratap Nagar Metro Station,Active,20,TENT,General,Cluster-4,Central,,
+762,Gulabi Bagh 2 near Pratap Nagar Metro Station,Active,20,TENT,General,Cluster-4,Central,,
+764,Rohini Sector 5 near Rithala Metro Station,Active,20,TENT,General,Cluster-16,North West,,
+765,Rohini Sector 22 near Amar Vihar Thana,Active,20,TENT,General,Cluster-16,North West,,
+771,Lodhi Road-4 near Sai Baba Mandir,Active,10,TENT,General,Cluster-13,South East,,
+773,AIIMS Gate No.3,Active,20,TENT,General,Cluster-14,New Delhi,,
+774,GTB Hospital-3,Active,20,TENT,General,Cluster-10,Shahdara,,
+775,IHBAS Mental Hospital-3 near GTB Hospital,Active,20,TENT,General,Cluster-10,Shahdara,,
+776,Welcome-2,Active,20,TENT,General,Cluster-10,North East,,
+777,Welcome-3,Active,20,TENT,General,Cluster-10,North East,,
+778,Shivaji Park-1 Metro Station,Active,20,TENT,General,Cluster-7,West,,
+779,Shivaji Park-2 near Metro Station,Active,20,TENT,General,Cluster-7,East,,
+780,Madipur-2 near Metro Station,Active,20,TENT,General,Cluster-7,West,,
+781,Madipur-3 near Metro Station,Active,20,TENT,General,Cluster-7,West,,
+784,AIIMS Gate No.4 - 2,Active,20,TENT,General,Cluster-14,New Delhi,77.207749,28.563815
+785,Old Hanuman Mandir-1,Active,20,TENT,General,Cluster-9,Central,,
+786,Old Hanuman Mandir-2,Active,20,TENT,General,Cluster-9,Central,,
+787,Old Hanuman Mandir-3,Active,20,TENT,General,Cluster-9,Central,,
+788,GB Pant Hospital-1 near Gate No.9,Active,20,TENT,General,Cluster-1,Central,0.0,0.0
+789,GB Pant Hospital-2 near Gate No.9,Active,20,TENT,General,Cluster-1,Central,0.0,0.0
+790,GB Pant Hospital-3 near Gate No.9,Active,20,TENT,General,Cluster-1,,0.0,0.0
+791,GB Pant Hospital-4 near Gate No.9,Active,20,TENT,General,Cluster-1,Central,0.0,0.0
+792,AIIMS Gate No.9 Opposite Safdarjung Hospital sports injury centre-10,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+793,Safdarjung Hospital Opposite Gate No.9 sports injury centre-1,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+794,Safdarjung Hospital Opposite Gate No.9 sports injury centre-2,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+795,Safdarjung Hospital Opposite Gate No.9 sports injury centre-3,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+796,Safdarjung Hospital Opposite Gate No.9 sports injury centre-4,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+797,Safdarjung Hospital Opposite Gate No.9 sports injury centre-5,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+798,Safdarjung Hospital Opposite Gate No.9 sports injury centre-6,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+799,Safdarjung Hospital Opposite Gate No.9 sports injury centre-7,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+800,Safdarjung Hospital Opposite Gate No.9 sports injury centre-8,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+812,Safdarjung Hospital Opposite Gate No.9 sports injury centre-9,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+813,RML Hospital near Gate No.6 (Tent-1),Active,30,TENT,General,Cluster-13,New Delhi,0.0,0.0
+814,RML Hospital near Gate No.6 (Tent-2),Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+815,RML Hospital near Gate No.6 (Tent-3),Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+816,RML Hospital near Gate No.6 (Tent-4),Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+817,RML Hospital near Gate No.6 (Tent-5),Active,30,TENT,General,Cluster-13,New Delhi,0.0,0.0
+818,RML Hospital near Gate No.6 (Tent-6),Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+819,Lady Hardinge Hospital near Gate No.1 (Tent-1),Active,30,TENT,General,Cluster-13,New Delhi,0.0,0.0
+820,Lady Hardinge Hospital near Gate No.1 (Tent-2),Active,30,TENT,General,Cluster-13,New Delhi,0.0,0.0
+821,Lady Hardinge Hospital near Gate No.1 (Tent-3),Active,30,TENT,General,Cluster-13,New Delhi,0.0,0.0
+822,Lady Hardinge Hospital near Gate No.1 (Tent-4),Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+823,Lady Hardinge Hospital near Gate No.1 (Tent-5),Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+824,Lady Hardinge Hospital near Gate No.1 (Tent-6),Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+825,Lady Hardinge Hospital near Gate No.1 (Tent-7),Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+826,Lady Hardinge Hospital near Gate No.1 (Tent-8),Active,30,TENT,General,Cluster-13,New Delhi,0.0,0.0
+827,Raja Garden under flyover 3,Active,20,TENT,General,Cluster-7,West,,
+828,Nehru Place near Bus Stand-1,Active,20,TENT,General,Cluster-15,South,0.0,0.0
+829,Nehru Place near Bus Stand-2,Active,20,TENT,General,Cluster-15,South,0.0,0.0
+830,Nehru Place near Bus Stand-3,Active,10,TENT,General,Cluster-15,South,0.0,0.0
+831,Subway at AIIMS Safdarjung,Active,0,TENT,General,Cluster-14,New Delhi,0.0,0.0
+832,Kidwai Nagar Community Hall NDMC,Active,30,Summer Shelters,General,Cluster-14,New Delhi,0.0,0.0
+833,Laxmi Bai Nagar Community Hall NDMC,Active,50,Summer Shelters,General,Cluster-14,New Delhi,,
+834,Moti Bagh Community Hall NDMC,Active,80,Summer Shelters,General,Cluster-14,New Delhi,,
+835,Mandir Marg Community Hall NDMC,Active,30,Summer Shelters,General,Cluster-14,New Delhi,,
+836,Kaka Nagar Community Hall NDMC,Active,70,Summer Shelters,General,Cluster-14,New Delhi,,
+837,Bapu Dham Community Hall NDMC,Active,50,Summer Shelters,General,Cluster-14,New Delhi,,
+838,Khan Market Community Hall NDMC,Active,46,Summer Shelters,General,Cluster-14,New Delhi,,
+839,Lodhi Road Community Hall NDMC,Active,55,Summer Shelters,General,Cluster-14,New Delhi,,
+840,Green Park Community Hall MCD,Active,50,Summer Shelters,General,Cluster-14,New Delhi,,
+841,Primary Co. Ed School Green Park School MCD,Active,25,Summer Shelters,General,Cluster-14,New Delhi,,
+842,Primary Co. Ed School Arjun Nagar School MCD,Active,35,Summer Shelters,General,Cluster-14,New Delhi,,
+843,Primary Co. Ed School Gautam Nagar School MCD,Active,40,Summer Shelters,General,Cluster-14,New Delhi,,
+844,Primary Co. Ed School Humayunpur School MCD,Active,25,Summer Shelters,General,Cluster-14,New Delhi,,
+845,Safdarjung Sports Injury Centre-11,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+846,Safdarjung Sports Injury Centre-12,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+847,Safdarjung Sports Injury Centre-13,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+848,Safdarjung Sports Injury Centre-14,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+849,Safdarjung Sports Injury Centre-15,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+850,Safdarjung Sports Injury Centre-16,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+851,AIIMS Gate No. 4 - 5,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+852,AIIMS Gate No. 4 - 6,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+853,AIIMS Gate No. 4 - 7,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+854,AIIMS Gate No. 4 - 8,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+855,AIIMS Gate No. 4 - 9,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+856,AIIMS Gate No. 4 - 10,Active,20,TENT,General,Cluster-14,New Delhi,0.0,0.0
+857,Welcome - 6,Active,20,TENT,General,Cluster-10,New Delhi,0.0,0.0
+858,RML Hospital - 7,Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+859,RML Hospital - 8,Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+860,RML Hospital - 9,Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+861,Lady Hardinge - 9,Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
+862,Lady Hardinge - 10,Active,20,TENT,General,Cluster-13,New Delhi,0.0,0.0
