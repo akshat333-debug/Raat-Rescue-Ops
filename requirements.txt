@@ -1,3 +1,4 @@
 boto3
 botocore[crt]
-moto[dynamodb]
+moto[s3]
+aws-sam-translator

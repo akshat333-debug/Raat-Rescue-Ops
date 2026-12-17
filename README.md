@@ -25,13 +25,13 @@ Tests: `.venv/bin/python -m unittest discover tests`
 
 Backend (AWS region `ap-southeast-2`):
 ```bash
-cd backend && sam build && sam deploy --guided --region ap-southeast-2
-.venv/bin/python pipeline/load_shelters.py <SheltersTableName>   # from the repo root
+backend/deploy.sh <artifact-bucket>      # not plain `sam deploy`, see decisions.md D-25
+.venv/bin/python pipeline/load_shelters.py <DataBucketName>
 ```
 Web:
 ```bash
 cd web && npm install
-echo "VITE_API_URL=<ApiUrl from sam deploy>" > .env.local
+echo "VITE_API_URL=<ApiUrl from deploy.sh output>" > .env.local
 npm run dev
 ```
 

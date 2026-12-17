@@ -1,29 +1,20 @@
-"""Case store: every case change is a conditional write plus an audit event, in one transaction."""
+"""Case store on S3: one JSON object per case, holding its state and its event log.
+
+Every change is a compare-and-swap: read the object, check the state, append an event, and
+put it back with If-Match on the ETag we read. If anyone wrote in between, S3 answers 412 and
+we raise Conflict, so a state change and its audit entry always land together (D-25).
+"""
+import json
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
 
-from boto3.dynamodb.conditions import Attr, Key
+from botocore.exceptions import ClientError
+
+PREFIX = "cases/"
+
 
 def now():
     return datetime.now(timezone.utc).isoformat()
-
-
-def _ddb_safe(d):
-    # DynamoDB rejects floats
-    return {k: Decimal(str(v)) if isinstance(v, float) else v for k, v in d.items()}
-
-
-def create_tables(ddb, cases_table, events_table):
-    """Same key schema as backend/template.yaml (used by tests and local runs)."""
-    ddb.create_table(TableName=cases_table, BillingMode="PAY_PER_REQUEST",
-                     KeySchema=[{"AttributeName": "case_id", "KeyType": "HASH"}],
-                     AttributeDefinitions=[{"AttributeName": "case_id", "AttributeType": "S"}])
-    ddb.create_table(TableName=events_table, BillingMode="PAY_PER_REQUEST",
-                     KeySchema=[{"AttributeName": "case_id", "KeyType": "HASH"},
-                                {"AttributeName": "at", "KeyType": "RANGE"}],
-                     AttributeDefinitions=[{"AttributeName": "case_id", "AttributeType": "S"},
-                                           {"AttributeName": "at", "AttributeType": "S"}])
 
 
 class Conflict(Exception):
@@ -52,35 +43,51 @@ ALLOWED_FROM = {
 }
 
 
+def _precondition_failed(e):
+    return e.response["Error"]["Code"] in ("PreconditionFailed", "412", "ConditionalRequestConflict")
+
+
 class CaseStore:
-    def __init__(self, ddb, cases_table, events_table):
-        self.cases = ddb.Table(cases_table)
-        self.events = ddb.Table(events_table)
-        self.client = ddb.meta.client  # resource client: takes plain Python values, serializes itself
+    def __init__(self, s3, bucket):
+        self.s3, self.bucket = s3, bucket
+
+    def _key(self, case_id):
+        return f"{PREFIX}{case_id}.json"
+
+    def _read(self, case_id):
+        """(case, etag), or (None, None) if there is no such case."""
+        try:
+            obj = self.s3.get_object(Bucket=self.bucket, Key=self._key(case_id))
+        except ClientError as e:
+            if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
+                return None, None
+            raise
+        return json.loads(obj["Body"].read()), obj["ETag"]
+
+    def _write(self, case, **cond):
+        try:
+            self.s3.put_object(Bucket=self.bucket, Key=self._key(case["case_id"]),
+                               Body=json.dumps(case).encode(), ContentType="application/json", **cond)
+        except ClientError as e:
+            if _precondition_failed(e):
+                raise Conflict(case["case_id"]) from e
+            raise
 
     def _move(self, case_id, from_states, to_state, actor, extra=None, reason=None):
-        """Atomically: case state must be one of from_states -> set to_state (+extra), and log an event."""
+        case, etag = self._read(case_id)
+        if case is None or case["state"] not in from_states:
+            raise Conflict(f"{case_id}: not in {from_states}")
         at = now()
-        sets = {"state": to_state, "updated_at": at, **(extra or {})}
-        names = {f"#{k}": k for k in sets}
-        values = {f":{k}": v for k, v in sets.items()}
-        values.update({f":from{i}": s for i, s in enumerate(from_states)})
-        cond = " OR ".join(f"#state = :from{i}" for i in range(len(from_states)))
-        names["#state"] = "state"
-        event = {"case_id": case_id, "at": f"{at}#{uuid.uuid4().hex[:6]}", "to": to_state,
-                 "from": "|".join(from_states), "actor": actor, **({"reason": reason} if reason else {})}
-        try:
-            self.client.transact_write_items(TransactItems=[
-                {"Update": {"TableName": self.cases.name, "Key": {"case_id": case_id},
-                            "UpdateExpression": "SET " + ", ".join(f"#{k} = :{k}" for k in sets),
-                            "ConditionExpression": cond, "ExpressionAttributeNames": names,
-                            "ExpressionAttributeValues": values}},
-                {"Put": {"TableName": self.events.name,
-                         "Item": event}},
-            ])
-        except self.client.exceptions.TransactionCanceledException as e:
-            raise Conflict(f"{case_id}: not in {from_states}") from e
-        return self.get_case(case_id)
+        event = {"at": at, "to": to_state, "from": case["state"], "actor": actor,
+                 **({"reason": reason} if reason else {})}
+        case.update({"state": to_state, "updated_at": at, **(extra or {})})
+        case["events"].append(event)
+        self._write(case, IfMatch=etag)
+        return self._public(case)
+
+    @staticmethod
+    def _public(case):
+        return {k: v for k, v in case.items() if k != "events"}
 
     def claim_case(self, case_id, crew_id):
         return self._move(case_id, CLAIMABLE, "claimed", actor=crew_id, extra={"crew_id": crew_id})
@@ -95,23 +102,26 @@ class CaseStore:
         return self._move(case_id, (case["state"],), to_state, actor, reason=reason)
 
     def history(self, case_id):
-        return self.events.query(KeyConditionExpression=Key("case_id").eq(case_id))["Items"]
+        case, _ = self._read(case_id)
+        return case["events"] if case else []
 
     def list_open(self):
-        # shortcut: full scan, fine for a few hundred cases a night; add a state GSI if it grows
-        items, kw = [], {"FilterExpression": ~Attr("state").is_in(list(CLOSED))}
-        while True:
-            page = self.cases.scan(**kw)
-            items += page["Items"]
-            if "LastEvaluatedKey" not in page:
-                return items
-            kw["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+        # shortcut: one GET per case, fine for a few hundred cases a night; keep an index object if it grows
+        out = []
+        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=PREFIX):
+            for obj in page.get("Contents", []):
+                case, _ = self._read(obj["Key"][len(PREFIX):-len(".json")])
+                if case and case["state"] not in CLOSED:
+                    out.append(self._public(case))
+        return out
 
     def create_case(self, report, actor):
-        case = _ddb_safe({**report, "case_id": uuid.uuid4().hex, "state": "reported",
-                          "created_at": now(), "updated_at": now(), "created_by": actor})
-        self.cases.put_item(Item=case, ConditionExpression="attribute_not_exists(case_id)")
-        return case
+        at = now()
+        case = {**report, "case_id": uuid.uuid4().hex, "state": "reported",
+                "created_at": at, "updated_at": at, "created_by": actor, "events": []}
+        self._write(case, IfNoneMatch="*")
+        return self._public(case)
 
     def get_case(self, case_id):
-        return self.cases.get_item(Key={"case_id": case_id}).get("Item")
+        case, _ = self._read(case_id)
+        return self._public(case) if case else None

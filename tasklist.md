@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~15:00 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~13:45 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** first `sam deploy` (needs team OK), then Day 1 leftovers: voice notes, map.
+**Current focus:** Day 1 leftovers: voice notes, map, `GET /shelters`. Stack `raat-rescue-ops` is live (deploy with `backend/deploy.sh`, D-25).
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -31,7 +31,8 @@
 - [x] Shelters loader: `backend/shared/dusib.py` (index parser moved here, `pipeline/scrape.py` imports it), `backend/functions/shelters/app.py` (daily 12:30 IST, spare beds per shelter), `pipeline/load_shelters.py` (one-off static load). Checked on the real saved page: 279 shelters, 054 Delhi Gate at -16
 - [x] Eval scaffolding: `eval/README.md` (how to record and label), `eval/labels.csv` (header only), `eval/freeze_split.py` (refuses to re-split)
 - [x] `web/` React + Vite: role switch (spotter, crew, caretaker, coordinator), spotter report with GPS, crew claim / en route / picked up / refused, caretaker confirm arrival, coordinator cancel; 5 s polling. Builds and lints clean
-- [ ] **First deploy (ask the team first):** `cd backend && sam build && sam deploy --guided --region ap-southeast-2` (stack name `raat-rescue-ops`). Then `.venv/bin/python pipeline/load_shelters.py <SheltersTableName>`, put `VITE_API_URL=<ApiUrl>` in `web/.env.local`, run `npm run dev` in `web/` and walk one case to delivered. Record the result in D-17
+- [x] First deploy (Dec 17): DynamoDB blocked by an org policy, so storage moved to S3 conditional writes (D-25). Live API checked: create, bad input 400, concurrent claims 200/409, illegal transition 409, walk to delivered with 4 events, missing case 404. Shelters loaded (382) and live DUSIB refresh updated 283 (first run parsed 0 once; guard kept data, rerun fine). Web app not yet pointed at the live API.
+- [ ] Point `web/.env.local` at the live `ApiUrl` and click through all four roles.
 - [ ] Voice notes: record about 10 today (team and family, staged scenarios), label in `eval/labels.csv` per `eval/README.md`
 - [ ] Map on coordinator and crew screens: MapLibre + Amazon Location map tiles (needs a Location API key resource in the template), shelters and cases as markers
 - [ ] Add `GET /shelters` to the API (reads `Shelters` table) for the map and the destination rules

@@ -11,9 +11,9 @@ REGION = "ap-southeast-2"
 @mock_aws
 class CaseStoreTest(unittest.TestCase):
     def setUp(self):
-        self.ddb = boto3.resource("dynamodb", region_name=REGION)
-        store.create_tables(self.ddb, "Cases", "Events")
-        self.s = store.CaseStore(self.ddb, "Cases", "Events")
+        s3 = boto3.client("s3", region_name=REGION)
+        s3.create_bucket(Bucket="rro-data", CreateBucketConfiguration={"LocationConstraint": REGION})
+        self.s = store.CaseStore(s3, "rro-data")
 
     def report(self):
         return self.s.create_case({"lat": 28.5672, "lon": 77.2100, "text": "AIIMS gate 2, budhe baba"}, actor="spotter-1")

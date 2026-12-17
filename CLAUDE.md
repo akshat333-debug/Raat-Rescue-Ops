@@ -10,7 +10,7 @@ Project: **Raat Rescue Ops** (see `project.md`).
 
 ## Product rules
 - **Rules decide; the LLM only extracts and writes text.** Priority, destination, re-check timing and state changes are plain code. The coordinator agent only *proposes*; a human confirms (D-18).
-- Every case state change is a DynamoDB conditional update on the expected prior state, plus an entry in `Events`.
+- Every case state change is one conditional write (S3 `If-Match` on the case object) that checks the expected prior state and appends to the case's event log (D-25).
 - **Demo cases are staged by the team and labelled.** Staged photos only. Never real homeless people's faces or data; never claim a real rescue (D-19).
 - Medical flags show "Call 112 / 102". The app never replaces emergency services.
 

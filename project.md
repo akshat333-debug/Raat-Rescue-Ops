@@ -36,7 +36,7 @@ Delhi has about **10,000 empty night-shelter beds every night** while people fre
 3. **Duplicate check.** A new case within 150 m and 2 h of an open case with a matching count and gender becomes a merge suggestion. The coordinator confirms; nothing merges automatically.
 4. **Van crew.**
    - Live queue by priority and distance.
-   - **Claim** is a DynamoDB conditional write, so two crews can never hold the same case.
+   - **Claim** is a conditional write (S3 `If-Match`), so two crews can never hold the same case.
    - Night route over claimed cases on real roads (Location route matrix, nearest-neighbour plus 2-opt, seat capacity).
    - Hindi audio instructions (Polly, voice Kajal).
 5. **Destination (rules only).**
@@ -65,7 +65,7 @@ Delhi has about **10,000 empty night-shelter beds every night** while people fre
 | Login and roles (spotter, crew, caretaker, coordinator groups) | Cognito user pool |
 | API | API Gateway HTTP API + Python Lambdas |
 | Live updates | AppSync (Events API or GraphQL subscriptions); fallback 5 s polling |
-| Data | DynamoDB: `Cases` (GSI status+priority, geohash), `Crews`, `Shelters`, `Events` (append-only audit log) |
+| Data | S3 (DynamoDB is blocked in our account, D-25): `cases/<id>.json` holds state plus its append-only event log; `shelters.json` |
 | Photos and audio | S3 (private, presigned upload, 7-day lifecycle) |
 | Enrichment | S3 event → Lambda → Transcribe hi-IN → Strands agent → Location geocode → rules |
 | Timers | EventBridge Scheduler (one-time re-checks); EventBridge cron (daily DUSIB pull, morning report) |
@@ -88,7 +88,7 @@ Delhi has about **10,000 empty night-shelter beds every night** while people fre
 - `duplicate` (merged);
 - `cancelled`.
 
-Each transition is a conditional update on the expected prior state plus an `Events` entry recording who, when and why.
+Each transition is one conditional write that checks the expected prior state and appends an event recording who, when and why.
 
 **Reused code:**
 - `pipeline/scrape.py` (`parse_index`, `parse_detail`): the Shelters loader.
@@ -136,7 +136,7 @@ data/       parsed DUSIB CSVs (raw HTML is gitignored: it has staff phone number
 ## 10. Day plan
 - **Day 1 (Dec 17):**
   - access check (done);
-  - SAM skeleton; DynamoDB tables;
+  - SAM skeleton; data store (S3, see D-25);
   - case create, claim and transition API with tests;
   - Shelters loader;
   - first voice notes recorded and eval split frozen;

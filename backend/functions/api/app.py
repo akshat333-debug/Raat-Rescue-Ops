@@ -12,7 +12,7 @@ import boto3
 
 from shared import store
 
-S = store.CaseStore(boto3.resource("dynamodb"), os.environ["CASES_TABLE"], os.environ["EVENTS_TABLE"])
+S = store.CaseStore(boto3.client("s3"), os.environ["DATA_BUCKET"])
 MAX_TEXT = 1000
 
 

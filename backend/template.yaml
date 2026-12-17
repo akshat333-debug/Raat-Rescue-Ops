@@ -10,30 +10,13 @@ Globals:
     MemorySize: 256
 
 Resources:
-  CasesTable:
-    Type: AWS::DynamoDB::Table
+  DataBucket:  # cases/<id>.json (state + event log) and shelters.json; DynamoDB is blocked here (D-25)
+    Type: AWS::S3::Bucket
     Properties:
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions: [{AttributeName: case_id, AttributeType: S}]
-      KeySchema: [{AttributeName: case_id, KeyType: HASH}]
-
-  EventsTable:  # append-only audit log, one item per state change
-    Type: AWS::DynamoDB::Table
-    Properties:
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions:
-        - {AttributeName: case_id, AttributeType: S}
-        - {AttributeName: at, AttributeType: S}
-      KeySchema:
-        - {AttributeName: case_id, KeyType: HASH}
-        - {AttributeName: at, KeyType: RANGE}
-
-  SheltersTable:  # loaded from DUSIB public occupancy report, no contact details
-    Type: AWS::DynamoDB::Table
-    Properties:
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions: [{AttributeName: shelter_id, AttributeType: S}]
-      KeySchema: [{AttributeName: shelter_id, KeyType: HASH}]
+      PublicAccessBlockConfiguration:
+        {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]
 
   HttpApi:
     Type: AWS::Serverless::HttpApi
@@ -50,13 +33,9 @@ Resources:
       Handler: functions/api/app.handler
       Environment:
         Variables:
-          CASES_TABLE: !Ref CasesTable
-          EVENTS_TABLE: !Ref EventsTable
-          SHELTERS_TABLE: !Ref SheltersTable
+          DATA_BUCKET: !Ref DataBucket
       Policies:
-        - DynamoDBCrudPolicy: {TableName: !Ref CasesTable}
-        - DynamoDBCrudPolicy: {TableName: !Ref EventsTable}
-        - DynamoDBReadPolicy: {TableName: !Ref SheltersTable}
+        - S3CrudPolicy: {BucketName: !Ref DataBucket}
       Events:
         Create: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /cases}}
         List: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /cases}}
@@ -72,9 +51,9 @@ Resources:
       Timeout: 120
       Environment:
         Variables:
-          SHELTERS_TABLE: !Ref SheltersTable
+          DATA_BUCKET: !Ref DataBucket
       Policies:
-        - DynamoDBCrudPolicy: {TableName: !Ref SheltersTable}
+        - S3CrudPolicy: {BucketName: !Ref DataBucket}
       Events:
         Daily:  # 12:30 IST, after caretakers report the previous night
           Type: ScheduleV2
@@ -84,5 +63,5 @@ Resources:
 Outputs:
   ApiUrl:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
-  SheltersTableName:
-    Value: !Ref SheltersTable
+  DataBucketName:
+    Value: !Ref DataBucket
