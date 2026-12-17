@@ -1,7 +1,7 @@
-const BASE = import.meta.env.VITE_API_URL // set in web/.env.local after `sam deploy` (ApiUrl output)
+const BASE = import.meta.env.VITE_API_URL // set in web/.env.local (ApiUrl output of backend/deploy.sh)
 
 export async function api(path, { method = 'GET', body } = {}) {
-  if (!BASE) throw new Error('VITE_API_URL not set: copy ApiUrl from sam deploy into web/.env.local')
+  if (!BASE) throw new Error('VITE_API_URL not set: copy ApiUrl from backend/deploy.sh into web/.env.local')
   const r = await fetch(BASE + path, {
     method,
     headers: { 'content-type': 'application/json' },

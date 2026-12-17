@@ -32,7 +32,8 @@
 - [x] Eval scaffolding: `eval/README.md` (how to record and label), `eval/labels.csv` (header only), `eval/freeze_split.py` (refuses to re-split)
 - [x] `web/` React + Vite: role switch (spotter, crew, caretaker, coordinator), spotter report with GPS, crew claim / en route / picked up / refused, caretaker confirm arrival, coordinator cancel; 5 s polling. Builds and lints clean
 - [x] First deploy (Dec 17): DynamoDB blocked by an org policy, so storage moved to S3 conditional writes (D-25). Live API checked: create, bad input 400, concurrent claims 200/409, illegal transition 409, walk to delivered with 4 events, missing case 404. Shelters loaded (382) and live DUSIB refresh updated 283 (first run parsed 0 once; guard kept data, rerun fine). Web app not yet pointed at the live API.
-- [ ] Point `web/.env.local` at the live `ApiUrl` and click through all four roles.
+- [x] Web app on the live API (Dec 17): clicked through spotter report, crew claim / en route / picked up, caretaker confirm arrival, coordinator cancel; history shows all 4 events, no console errors. Browser location was stubbed in the test page because the preview pane blocks it.
+- [ ] Spotter without GPS (denied or unavailable) cannot report yet: accept a typed landmark and geocode it (fits the Day 2 enrichment task).
 - [ ] Voice notes: record about 10 today (team and family, staged scenarios), label in `eval/labels.csv` per `eval/README.md`
 - [ ] Map on coordinator and crew screens: MapLibre + Amazon Location map tiles (needs a Location API key resource in the template), shelters and cases as markers
 - [ ] Add `GET /shelters` to the API (reads `Shelters` table) for the map and the destination rules

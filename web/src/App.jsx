@@ -26,7 +26,7 @@ function Spotter() {
   useEffect(() => {
     navigator.geolocation?.getCurrentPosition(
       (p) => setPos({ lat: p.coords.latitude, lon: p.coords.longitude }),
-      () => setMsg('Location blocked: allow location to report'),
+      () => setPos(false), // denied or unavailable
     )
   }, [])
   async function submit(e) {
@@ -45,7 +45,8 @@ function Spotter() {
       <label htmlFor="desc">Who needs help, and where?</label>
       <textarea id="desc" value={text} onChange={(e) => setText(e.target.value)} rows={4}
         placeholder="AIIMS gate 2, budhe baba, kaanp rahe hain" maxLength={1000} />
-      <p className="muted">{pos ? `Location ${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}` : 'Getting location…'}</p>
+      <p className="muted">{pos ? `Location ${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}`
+        : pos === false ? 'Location blocked: allow location in your browser to report.' : 'Getting location…'}</p>
       <button disabled={!pos || !text.trim()}>Report</button>
       <p role="status">{msg}</p>
     </form>
