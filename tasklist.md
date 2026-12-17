@@ -71,7 +71,8 @@
 - [ ] Audits before submit: requirements vs judging brief after the browser run of the staff screens
 - [ ] TEST split score (once); log it
 - [x] README for judges, architecture diagram (`docs/architecture.md`) (D-35)
-- [ ] 3-minute video (shows AWS; staged cases labelled) → YouTube
+- [x] Video script with timings and narration: `docs/video-script.md`; known limits listed in `README.md`
+- [ ] Record the 3-minute video (shows AWS; staged cases labelled) → YouTube
 - [ ] Delete test stacks / check spend
 - [ ] Make the repo public before Dec 20 8 AM; submit
 

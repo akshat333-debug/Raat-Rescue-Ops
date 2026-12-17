@@ -53,3 +53,13 @@ Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. Set a p
 aws cognito-idp admin-set-user-password --region ap-southeast-2 --user-pool-id <UserPoolId output> --username van-7 --password '<your password>' --permanent
 ```
 `web/.env.local` needs `VITE_COGNITO_CLIENT_ID` (the `UserPoolClientId` output).
+
+## Known limits (honest list)
+- **Live updates:** screens refresh every 5 s (polling), not pushed (`web/src/App.jsx`). Fine for 15 vans; AppSync would replace it.
+- **Open list:** one S3 read per open case (`backend/shared/store.py`). Fine for a few hundred cases a night; an index object would be next.
+- **CORS:** the API accepts any web origin until a hosted domain exists (`backend/template.yaml`).
+- **Caretakers:** a caretaker picks their shelter on the phone to filter the list, but the API lets any caretaker confirm any case.
+- **Spotter reports are public** (no login, by design: anyone can report). The API is throttled (5 requests/s); there is no other abuse filter, and the coordinator cancels false reports.
+- **Shelter beds** come from DUSIB's daily public report, so spare-bed counts can be a day old. The date is shown next to every count.
+- **Morning report** is shown in the app only; email (SES) is not built.
+- **Intake accuracy:** being measured on 40 scripted notes recorded in the team's own voices (`eval/`). Until that number is in, we claim only that the pipeline works end to end.
