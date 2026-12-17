@@ -11,3 +11,15 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (!r.ok) throw new Error(data.error || r.statusText)
   return data
 }
+
+// Photo or voice note straight to S3 through a short-lived presigned POST; returns the object key.
+export async function upload(kind, blob) {
+  const type = blob.type.split(';')[0]
+  const p = await api('/uploads', { method: 'POST', body: { kind, content_type: type } })
+  const form = new FormData()
+  Object.entries(p.fields).forEach(([k, v]) => form.append(k, v))
+  form.append('file', blob)
+  const r = await fetch(p.url, { method: 'POST', body: form })
+  if (!r.ok) throw new Error(`${kind} upload failed (${r.status})`)
+  return p.key
+}

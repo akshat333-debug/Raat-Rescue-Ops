@@ -17,6 +17,15 @@ Resources:
         {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
       BucketEncryption:
         ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]
+      CorsConfiguration:  # browser uploads photos/voice notes with presigned POSTs
+        CorsRules:
+          - AllowedOrigins: ["http://localhost:5173"]  # add the hosting domain later
+            AllowedMethods: [POST, GET]
+            AllowedHeaders: ["*"]
+      LifecycleConfiguration:  # photos, voice notes and transcripts are kept 7 days only
+        Rules:
+          - {Id: uploads, Status: Enabled, Prefix: uploads/, ExpirationInDays: 7}
+          - {Id: transcripts, Status: Enabled, Prefix: transcripts/, ExpirationInDays: 7}
 
   MapKey:  # browser key for map tiles only; the value is public by design, so lock it to our web origins
     Type: AWS::Location::APIKey
@@ -44,12 +53,17 @@ Resources:
       Environment:
         Variables:
           DATA_BUCKET: !Ref DataBucket
+          ENRICH_FUNCTION: !Ref EnrichFunction
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - LambdaInvokePolicy: {FunctionName: !Ref EnrichFunction}
         - Statement:
             - Effect: Allow
               Action: geo-places:Geocode
               Resource: !Sub "arn:aws:geo-places:${AWS::Region}::provider/default"
+            - Effect: Allow
+              Action: geo-routes:CalculateRouteMatrix
+              Resource: !Sub "arn:aws:geo-routes:${AWS::Region}::provider/default"
       Events:
         Create: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /cases}}
         List: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /cases}}
@@ -57,6 +71,40 @@ Resources:
         Claim: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/claim"}}
         Transition: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/transition"}}
         Shelters: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /shelters}}
+        Uploads: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /uploads}}
+        Destination: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/destination"}}
+        Route: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/crews/{crew}/route"}}
+
+  AiLayer:  # strands-agents + token generator, built for linux arm64 by deploy.sh into ../.build/ai-layer
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      ContentUri: ../.build/ai-layer
+      CompatibleRuntimes: [python3.12]
+      CompatibleArchitectures: [arm64]
+
+  EnrichFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: functions/enrich/app.handler
+      Timeout: 180  # Transcribe batch job + LLM call
+      MemorySize: 512
+      Layers: [!Ref AiLayer]
+      Environment:
+        Variables:
+          DATA_BUCKET: !Ref DataBucket
+      Policies:
+        - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - Statement:
+            - Effect: Allow
+              Action: [transcribe:StartTranscriptionJob, transcribe:GetTranscriptionJob]
+              Resource: "*"
+            - Effect: Allow
+              Action: bedrock-mantle:CreateInference
+              Resource: !Sub "arn:aws:bedrock-mantle:${AWS::Region}:${AWS::AccountId}:project/*"
+            - Effect: Allow
+              Action: bedrock-mantle:CallWithBearerToken
+              Resource: "*"
 
   SheltersFunction:
     Type: AWS::Serverless::Function

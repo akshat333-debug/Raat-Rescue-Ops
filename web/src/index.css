@@ -11,3 +11,6 @@ textarea, input#landmark { width: 100%; box-sizing: border-box; }
 .error { color: #c0392b; }
 .map { height: 22rem; border-radius: 6px; margin-bottom: .5rem; }
 .maplibregl-popup-content { color: #111; }
+.thumb { max-width: 8rem; border-radius: 4px; display: block; margin-top: .3rem; }
+.cases li.urgent { border-color: #c0392b; border-width: 2px; }
+.cases li.high { border-color: #e67e22; }

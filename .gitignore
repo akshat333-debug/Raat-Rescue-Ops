@@ -8,3 +8,4 @@ eval/audio/
 .aws-sam/
 node_modules/
 web/dist/
+.build/

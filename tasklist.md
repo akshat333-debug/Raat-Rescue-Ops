@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~16:45 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~17:30 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 2. Rules done (priority, duplicates, destination, route order; D-28). Next: check Transcribe + mantle access, then enrichment and uploads.
+**Current focus:** Day 2. Done: rules, uploads, enrichment, duplicates. Next: destination + crew route (needs Location route matrix), crew queue, keyword baseline, Cognito.
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -40,10 +40,11 @@
 - [x] `GET /shelters`: all 382 shelters from `shelters.json` with latest spare beds (283 have a night count). Checked live.
 
 ## Next: Day 2 (Dec 18)
-- [ ] Spotter screen: photo + GPS + voice/text; presigned S3 upload; case appears instantly
-- [ ] Enrichment Lambda: Transcribe hi-IN → Strands agent extraction (pick model, D-14) → geocode landmark → rules priority (flags + Open-Meteo minimum temperature); medical flag shows "Call 112 / 102"
-- [ ] Keyword-rules baseline extractor (for the eval comparison)
-- [ ] Duplicate suggestion (150 m, 2 h, count + gender; D-22) with tests. Rule and tests done (D-28); wire into the API/board
+- [x] Spotter screen: photo + GPS + voice/text; presigned S3 POST (10 MB cap, 7-day expiry); case appears instantly. Upload path checked with curl; the browser mic/camera not yet tried on a phone
+- [x] Enrichment Lambda (`backend/functions/enrich/app.py`, D-29): Transcribe hi-IN → Strands + gpt-oss-120b on mantle → rules priority (flags + Open-Meteo next-12-hour minimum) → duplicate suggestions; medical shows "Call 112 / 102". Checked live: text case triaged urgent in ~15 s; voice case transcribed and flagged as a possible duplicate in ~30 s
+- [x] Keyword-rules baseline extractor (`eval/baseline.py`), frozen before any labels exist
+- [ ] Pick the intake model on DEV (D-14) once voice notes are labelled; gpt-oss-120b is the default
+- [x] Duplicate suggestion (D-22, D-28): computed during enrichment; coordinator sees "Maybe the same as #…" and confirms with one button. Checked in the browser
 - [ ] Destination rules: suitability by `purpose`, spare beds (with staleness), Location route time; always a backup; tests. Rule and tests done (D-28); needs road times (route matrix) and wiring
 - [ ] Crew screen: live queue, claim, night route (route matrix + nearest-neighbour + 2-opt, seat capacity); tests for the route ordering. Ordering and tests done (D-28); needs route matrix and screen
 - [ ] Cognito user pool with groups; login on the web app

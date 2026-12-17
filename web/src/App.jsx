@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, upload } from './api'
 import CaseMap from './CaseMap'
 
 const ROLES = ['spotter', 'crew', 'caretaker', 'coordinator']
@@ -20,10 +20,46 @@ function useCases() {
   return { cases, error, setError, reload }
 }
 
+const RANK = { urgent: 0, high: 1, normal: 2 }
+const byPriority = (a, b) => (RANK[a.priority] ?? 3) - (RANK[b.priority] ?? 3) || a.created_at.localeCompare(b.created_at)
+
+function VoiceNote({ blob, setBlob }) {
+  const rec = useRef(null)
+  const [recording, setRecording] = useState(false)
+  async function start() {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    const r = new MediaRecorder(stream)
+    const parts = []
+    r.ondataavailable = (e) => parts.push(e.data)
+    r.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop())
+      setBlob(new Blob(parts, { type: r.mimeType }))
+    }
+    r.start()
+    rec.current = r
+    setRecording(true)
+  }
+  function stop() {
+    rec.current.stop()
+    setRecording(false)
+  }
+  if (!navigator.mediaDevices?.getUserMedia) return null
+  return (
+    <p>
+      {recording ? <button type="button" onClick={stop}>Stop recording</button>
+        : <button type="button" onClick={start}>{blob ? 'Record again' : 'Record voice note (Hindi OK)'}</button>}
+      {blob && !recording && <audio controls src={URL.createObjectURL(blob)} />}
+    </p>
+  )
+}
+
 function Spotter() {
   const [text, setText] = useState('')
   const [pos, setPos] = useState(null)
   const [landmark, setLandmark] = useState('')
+  const [photo, setPhoto] = useState(null)
+  const [voice, setVoice] = useState(null)
+  const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   useEffect(() => {
     navigator.geolocation?.getCurrentPosition(
@@ -33,16 +69,23 @@ function Spotter() {
   }, [])
   async function submit(e) {
     e.preventDefault()
+    setBusy(true)
     try {
       const where = pos ? pos : { landmark }
-      const c = await api('/cases', { method: 'POST', body: { ...where, text, actor: 'spotter' } })
+      const media = {}
+      if (photo) media.photo_key = await upload('photo', photo)
+      if (voice) media.audio_key = await upload('audio', voice)
+      const c = await api('/cases', { method: 'POST', body: { ...where, ...media, text, actor: 'spotter' } })
       const placed = c.landmark_match ? ` Placed at: ${c.landmark_match}.` : ''
       setMsg(`Reported. Case ${c.case_id.slice(0, 6)} is on the board.${placed}`)
       setText('')
       setLandmark('')
+      setPhoto(null)
+      setVoice(null)
     } catch (err) {
       setMsg(err.message)
     }
+    setBusy(false)
   }
   return (
     <form onSubmit={submit}>
@@ -59,7 +102,11 @@ function Spotter() {
       ) : (
         <p className="muted">{pos ? `Location ${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}` : 'Getting location…'}</p>
       )}
-      <button disabled={!text.trim() || !(pos || landmark.trim())}>Report</button>
+      <label htmlFor="photo">Photo (optional; only if the person agrees)</label>
+      <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+        onChange={(e) => setPhoto(e.target.files[0] || null)} />
+      <VoiceNote blob={voice} setBlob={setVoice} />
+      <button disabled={busy || !(text.trim() || voice) || !(pos || landmark.trim())}>{busy ? 'Sending…' : 'Report'}</button>
       <p role="status">{msg}</p>
     </form>
   )
@@ -69,10 +116,30 @@ function CaseList({ cases, actions }) {
   if (!cases.length) return <p className="muted">No open cases.</p>
   return (
     <ul className="cases">
-      {cases.map((c) => (
-        <li key={c.case_id}>
-          <strong>{c.state}</strong> · {c.text || '(no text)'}
-          <span className="muted"> · {new Date(c.created_at).toLocaleTimeString()}</span>
+      {[...cases].sort(byPriority).map((c) => (
+        <li key={c.case_id} className={c.priority}>
+          {c.call_112 && <p role="alert" className="note">Medical: call 112 / 102 now.</p>}
+          <strong>{c.priority || 'new'}</strong> · {c.state} · {c.text || c.transcript || '(voice note)'}
+          <span className="muted"> · {new Date(c.created_at).toLocaleTimeString()} · #{c.case_id.slice(0, 6)}</span>
+          {c.state !== 'reported' && (
+            <div className="muted">
+              {[c.count && `${c.count} ${c.count === 1 ? 'person' : 'people'}`, c.gender,
+                !(c.flags || []).includes(c.age_group) && c.age_group, ...(c.flags || []),
+                c.min_temp_c != null && `tonight ${c.min_temp_c}°C`].filter(Boolean).join(' · ')}
+              {c.transcript && c.text && <> · heard: {c.transcript}</>}
+            </div>
+          )}
+          {c.destination && (
+            <div>
+              Take to <strong>{c.destination.name}</strong> ({c.destination.road_minutes} min, {c.destination.spare_beds ?? '?'} spare
+              {c.destination.night_date ? ` on ${c.destination.night_date}` : ''})
+              {c.backup && <span className="muted"> · backup: {c.backup.name} ({c.backup.road_minutes} min)</span>}
+            </div>
+          )}
+          {c.photo_url && <img src={c.photo_url} alt="Spotter photo" className="thumb" />}
+          {c.duplicate_of?.length > 0 && (
+            <div className="muted">Maybe the same as #{c.duplicate_of.map((d) => d.slice(0, 6)).join(', #')}</div>
+          )}
           <div>{actions(c)}</div>
         </li>
       ))}
@@ -85,10 +152,21 @@ function Board({ role }) {
   const [crew, setCrew] = useState('van-7')
   const act = (path, body) => api(path, { method: 'POST', body: { ...body, actor: role === 'crew' ? crew : role } })
     .then(reload, (e) => setError(e.message))
+  const [route, setRoute] = useState(null)
+  // claim, then let the rules pick a shelter and a backup on real road times
+  const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: crew, actor: crew } })
+    .then(() => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: { actor: crew } }))
+    .then(reload, (e) => setError(e.message))
+  function planRoute() {
+    const send = (lat, lon) => api(`/crews/${crew}/route`, { method: 'POST', body: { lat, lon, seats: 6 } })
+      .then(setRoute, (e) => setError(e.message))
+    navigator.geolocation?.getCurrentPosition((p) => send(p.coords.latitude, p.coords.longitude),
+      () => setError('Location needed to plan the route'))
+  }
   const actions = (c) => {
     if (role === 'crew') {
       if (['reported', 'triaged'].includes(c.state))
-        return <button onClick={() => act(`/cases/${c.case_id}/claim`, { crew_id: crew })}>Claim</button>
+        return <button onClick={() => claim(c)}>Claim</button>
       if (c.crew_id !== crew) return null
       return (CREW_NEXT[c.state] || []).map((to) => (
         <button key={to} onClick={() => act(`/cases/${c.case_id}/transition`, { to })}>{to.replace('_', ' ')}</button>
@@ -97,13 +175,32 @@ function Board({ role }) {
     if (role === 'caretaker' && c.state === 'picked_up')
       return <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'delivered' })}>Confirm arrival</button>
     if (role === 'coordinator' && ['reported', 'triaged'].includes(c.state))
-      return <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'cancelled' })}>Cancel</button>
+      return (
+        <>
+          {c.duplicate_of?.[0] && (
+            <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'duplicate', reason: `same as ${c.duplicate_of[0]}` })}>
+              Confirm duplicate of #{c.duplicate_of[0].slice(0, 6)}
+            </button>
+          )}
+          <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'cancelled' })}>Cancel</button>
+        </>
+      )
     return null
   }
   return (
     <>
       {role === 'crew' && (
-        <p><label>Van <input value={crew} onChange={(e) => setCrew(e.target.value)} size={8} /></label></p>
+        <p>
+          <label>Van <input value={crew} onChange={(e) => setCrew(e.target.value)} size={8} /></label>
+          <button onClick={planRoute}>Plan my route</button>
+        </p>
+      )}
+      {role === 'crew' && route && (
+        <p className="note">
+          {route.order.length ? `Pickup order (${route.minutes} min by road): ` +
+            route.order.map((id) => '#' + id.slice(0, 6)).join(' → ') : 'No claimed cases.'}
+          {route.left_for_another_van.length > 0 && ` · Too many for 6 seats: #${route.left_for_another_van.map((id) => id.slice(0, 6)).join(', #')}`}
+        </p>
       )}
       {error && <p role="alert" className="error">{error}</p>}
       {['crew', 'coordinator'].includes(role) && <CaseMap cases={cases} />}

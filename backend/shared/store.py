@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from botocore.exceptions import ClientError
 
 PREFIX = "cases/"
+PROTECTED = {"case_id", "state", "events", "crew_id", "created_at", "created_by", "updated_at"}
 
 
 def now():
@@ -100,6 +101,26 @@ class CaseStore:
             raise InvalidTransition(f"{case and case['state']} -> {to_state}")
         # condition on the state we just read, so a concurrent change raises Conflict
         return self._move(case_id, (case["state"],), to_state, actor, reason=reason)
+
+    def enrich(self, case_id, fields, actor, tries=3):
+        """Add extracted/derived fields. A reported case becomes triaged; any other state is kept
+        (a crew may have claimed it already). Retries if a crew wrote in between."""
+        fields = {k: v for k, v in fields.items() if k not in PROTECTED}
+        for _ in range(tries):
+            case, etag = self._read(case_id)
+            if case is None:
+                raise InvalidTransition(f"no case {case_id}")
+            at = now()
+            to = "triaged" if case["state"] == "reported" else case["state"]
+            case.update({**fields, "state": to, "updated_at": at})
+            case["events"].append({"at": at, "to": to if to == "triaged" else "enriched",
+                                   "from": "reported" if to == "triaged" else to, "actor": actor})
+            try:
+                self._write(case, IfMatch=etag)
+                return self._public(case)
+            except Conflict:
+                continue
+        raise Conflict(case_id)
 
     def history(self, case_id):
         case, _ = self._read(case_id)

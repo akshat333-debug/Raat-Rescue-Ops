@@ -1,6 +1,6 @@
 {"Version":"2012-10-17","Statement":[
  {"Effect":"Allow","Action":["lambda:*","apigateway:*","scheduler:*","logs:*"],"Resource":"*"},
- {"Effect":"Allow","Action":["s3:CreateBucket","s3:DeleteBucket","s3:PutBucket*","s3:GetBucket*","s3:PutEncryptionConfiguration","s3:GetEncryptionConfiguration","s3:ListBucket","s3:PutBucketTagging"],"Resource":"arn:aws:s3:::raat-rescue-ops-*"},
+ {"Effect":"Allow","Action":["s3:CreateBucket","s3:DeleteBucket","s3:PutBucket*","s3:GetBucket*","s3:PutEncryptionConfiguration","s3:GetEncryptionConfiguration","s3:ListBucket","s3:PutBucketTagging","s3:PutLifecycleConfiguration","s3:GetLifecycleConfiguration"],"Resource":"arn:aws:s3:::raat-rescue-ops-*"},
  {"Effect":"Allow","Action":["iam:CreateRole","iam:DeleteRole","iam:GetRole","iam:TagRole","iam:UntagRole","iam:UpdateAssumeRolePolicy","iam:AttachRolePolicy","iam:DetachRolePolicy","iam:PutRolePolicy","iam:DeleteRolePolicy","iam:GetRolePolicy","iam:PassRole"],"Resource":"arn:aws:iam::*:role/raat-rescue-ops-*"},
  {"Effect":"Allow","Action":["geo:CreateKey","geo:DeleteKey","geo:DescribeKey","geo:UpdateKey","geo:TagResource","geo:UntagResource","geo:ListTagsForResource"],"Resource":"arn:aws:geo:*:*:api-key/raat-rescue-ops-*"},
  {"Effect":"Allow","Action":["geo:ListKeys","geo-maps:GetTile","geo-maps:GetStaticMap"],"Resource":"*"},

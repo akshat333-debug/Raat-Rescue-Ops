@@ -65,6 +65,21 @@ class CaseStoreTest(unittest.TestCase):
         self.s.transition(done_id, "cancelled", actor="coordinator")
         self.assertEqual([c["case_id"] for c in self.s.list_open()], [open_id])
 
+    def test_enrichment_triages_a_reported_case_and_is_logged(self):
+        cid = self.report()["case_id"]
+        self.s.enrich(cid, {"count": 1, "priority": "high"}, actor="enricher")
+        got = self.s.get_case(cid)
+        self.assertEqual((got["state"], got["count"], got["priority"]), ("triaged", 1, "high"))
+        self.assertEqual([e["to"] for e in self.s.history(cid)], ["triaged"])
+
+    def test_enrichment_of_an_already_claimed_case_keeps_its_state(self):
+        cid = self.report()["case_id"]
+        self.s.claim_case(cid, crew_id="van-7")
+        self.s.enrich(cid, {"priority": "urgent"}, actor="enricher")
+        got = self.s.get_case(cid)
+        self.assertEqual((got["state"], got["priority"], got["crew_id"]), ("claimed", "urgent", "van-7"))
+        self.assertEqual([e["to"] for e in self.s.history(cid)], ["claimed", "enriched"])
+
 
 if __name__ == "__main__":
     unittest.main()
