@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~17:30 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~18:15 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 2. Done: rules, uploads, enrichment, duplicates. Next: destination + crew route (needs Location route matrix), crew queue, keyword baseline, Cognito.
+**Current focus:** Day 2 left: Cognito login (needs the team's OK to create user accounts) and the DEV model pick once voice notes exist. Then Day 3.
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -45,8 +45,8 @@
 - [x] Keyword-rules baseline extractor (`eval/baseline.py`), frozen before any labels exist
 - [ ] Pick the intake model on DEV (D-14) once voice notes are labelled; gpt-oss-120b is the default
 - [x] Duplicate suggestion (D-22, D-28): computed during enrichment; coordinator sees "Maybe the same as #…" and confirms with one button. Checked in the browser
-- [ ] Destination rules: suitability by `purpose`, spare beds (with staleness), Location route time; always a backup; tests. Rule and tests done (D-28); needs road times (route matrix) and wiring
-- [ ] Crew screen: live queue, claim, night route (route matrix + nearest-neighbour + 2-opt, seat capacity); tests for the route ordering. Ordering and tests done (D-28); needs route matrix and screen
+- [x] Destination: `POST /cases/{id}/destination` (crew screen calls it on claim): 8 nearest suitable shelters, Location route matrix road minutes, `rules.pick_destination`, saved on the case with a backup. Checked live: family at Nizamuddin to a Families shelter 4.3 min away, intoxicated man at ISBT to General 3.2 min
+- [x] Crew screen: queue sorted by priority, claim (auto destination + backup), "Plan my route" (`POST /crews/{crew}/route`, real road minutes, 6 seats). Checked in the browser
 - [ ] Cognito user pool with groups; login on the web app
 
 ## Next: Day 3 (Dec 19)
