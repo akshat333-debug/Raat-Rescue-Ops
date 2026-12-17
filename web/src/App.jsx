@@ -22,6 +22,7 @@ function useCases() {
 function Spotter() {
   const [text, setText] = useState('')
   const [pos, setPos] = useState(null)
+  const [landmark, setLandmark] = useState('')
   const [msg, setMsg] = useState('')
   useEffect(() => {
     navigator.geolocation?.getCurrentPosition(
@@ -32,9 +33,12 @@ function Spotter() {
   async function submit(e) {
     e.preventDefault()
     try {
-      const c = await api('/cases', { method: 'POST', body: { ...pos, text, actor: 'spotter' } })
-      setMsg(`Reported. Case ${c.case_id.slice(0, 6)} is on the board.`)
+      const where = pos ? pos : { landmark }
+      const c = await api('/cases', { method: 'POST', body: { ...where, text, actor: 'spotter' } })
+      const placed = c.landmark_match ? ` Placed at: ${c.landmark_match}.` : ''
+      setMsg(`Reported. Case ${c.case_id.slice(0, 6)} is on the board.${placed}`)
       setText('')
+      setLandmark('')
     } catch (err) {
       setMsg(err.message)
     }
@@ -45,9 +49,16 @@ function Spotter() {
       <label htmlFor="desc">Who needs help, and where?</label>
       <textarea id="desc" value={text} onChange={(e) => setText(e.target.value)} rows={4}
         placeholder="AIIMS gate 2, budhe baba, kaanp rahe hain" maxLength={1000} />
-      <p className="muted">{pos ? `Location ${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}`
-        : pos === false ? 'Location blocked: allow location in your browser to report.' : 'Getting location…'}</p>
-      <button disabled={!pos || !text.trim()}>Report</button>
+      {pos === false ? (
+        <>
+          <label htmlFor="landmark">No GPS. Nearest landmark?</label>
+          <input id="landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} maxLength={200}
+            placeholder="AIIMS gate 2, Ansari Nagar" />
+        </>
+      ) : (
+        <p className="muted">{pos ? `Location ${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}` : 'Getting location…'}</p>
+      )}
+      <button disabled={!text.trim() || !(pos || landmark.trim())}>Report</button>
       <p role="status">{msg}</p>
     </form>
   )

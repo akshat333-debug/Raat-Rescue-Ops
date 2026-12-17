@@ -36,12 +36,17 @@ Resources:
           DATA_BUCKET: !Ref DataBucket
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - Statement:
+            - Effect: Allow
+              Action: geo-places:Geocode
+              Resource: !Sub "arn:aws:geo-places:${AWS::Region}::provider/default"
       Events:
         Create: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /cases}}
         List: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /cases}}
         Get: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/cases/{id}"}}
         Claim: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/claim"}}
         Transition: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/transition"}}
+        Shelters: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /shelters}}
 
   SheltersFunction:
     Type: AWS::Serverless::Function

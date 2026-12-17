@@ -4,15 +4,19 @@ GET  /cases                      open cases
 GET  /cases/{id}                 one case + history
 POST /cases/{id}/claim           {"crew_id"}
 POST /cases/{id}/transition      {"to", "reason"?}
+GET  /shelters                   all shelters with latest reported spare beds
 """
 import json
 import os
 
 import boto3
 
-from shared import store
+from shared import geo, store
 
-S = store.CaseStore(boto3.client("s3"), os.environ["DATA_BUCKET"])
+BUCKET = os.environ["DATA_BUCKET"]
+S3 = boto3.client("s3")
+S = store.CaseStore(S3, BUCKET)
+PLACES = boto3.client("geo-places")
 MAX_TEXT = 1000
 
 
@@ -28,15 +32,24 @@ def _actor(event, body):
 
 
 def _report(body):
+    text = body.get("text", "")
+    if not isinstance(text, str) or len(text) > MAX_TEXT:
+        raise ValueError(f"text must be a string up to {MAX_TEXT} chars")
     lat, lon = body.get("lat"), body.get("lon")
+    if lat is None and lon is None:  # no GPS: place the case from a typed landmark
+        landmark = body.get("landmark")
+        if not isinstance(landmark, str) or not landmark.strip() or len(landmark) > 200:
+            raise ValueError("send lat and lon, or a landmark (up to 200 chars)")
+        found = geo.geocode(PLACES, landmark.strip(), min_score=0.85)
+        if not found:
+            raise ValueError("could not find that landmark in Delhi; add more detail")
+        return {"lat": found[0], "lon": found[1], "text": text, "landmark": landmark.strip(),
+                "landmark_match": found[2], "location_source": "landmark"}
     if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (lat, lon)):
         raise ValueError("lat and lon must be numbers")
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise ValueError("lat/lon out of range")
-    text = body.get("text", "")
-    if not isinstance(text, str) or len(text) > MAX_TEXT:
-        raise ValueError(f"text must be a string up to {MAX_TEXT} chars")
-    return {"lat": float(lat), "lon": float(lon), "text": text}
+    return {"lat": float(lat), "lon": float(lon), "text": text, "location_source": "gps"}
 
 
 def handler(event, context):
@@ -49,6 +62,8 @@ def handler(event, context):
         actor = _actor(event, body)
         if route == "POST /cases":
             return _resp(201, S.create_case(_report(body), actor=actor))
+        if route == "GET /shelters":
+            return _resp(200, list(json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read()).values()))
         if route == "GET /cases":
             return _resp(200, S.list_open())
         if route == "GET /cases/{id}":

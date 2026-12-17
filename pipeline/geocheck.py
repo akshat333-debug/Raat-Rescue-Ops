@@ -3,26 +3,19 @@
 Writes data/shelters_geo.csv with a geo_source column: dusib | location | none.
 Usage: python3 pipeline/geocheck.py
 """
-import csv, os
+import csv, os, sys
 import boto3
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
+from shared.geo import geocode as _geocode, in_delhi  # noqa: E402
+
 ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
-DELHI = (28.40, 28.89, 76.83, 77.35)  # lat_min, lat_max, lon_min, lon_max (NCT of Delhi, loose)
 places = boto3.client("geo-places", region_name="ap-southeast-2")
 
 
-def in_delhi(lat, lon):
-    return DELHI[0] <= lat <= DELHI[1] and DELHI[2] <= lon <= DELHI[3]
-
-
 def geocode(name):
-    r = places.geocode(QueryText=f"{name}, Delhi, India", Filter={"IncludeCountries": ["IND"]}, MaxResults=1)
-    items = r.get("ResultItems", [])
-    if items:
-        lon, lat = items[0]["Position"]
-        if in_delhi(lat, lon):
-            return lat, lon
-    return None
+    found = _geocode(places, name)
+    return found and found[:2]
 
 
 def main():

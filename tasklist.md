@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~13:45 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~15:30 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 1 leftovers: voice notes, map, `GET /shelters`. Stack `raat-rescue-ops` is live (deploy with `backend/deploy.sh`, D-25).
+**Current focus:** Day 1 leftovers: voice notes (team), map (needs a Location API key, ask first). Stack `raat-rescue-ops` is live (deploy with `backend/deploy.sh`, D-25).
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -33,10 +33,10 @@
 - [x] `web/` React + Vite: role switch (spotter, crew, caretaker, coordinator), spotter report with GPS, crew claim / en route / picked up / refused, caretaker confirm arrival, coordinator cancel; 5 s polling. Builds and lints clean
 - [x] First deploy (Dec 17): DynamoDB blocked by an org policy, so storage moved to S3 conditional writes (D-25). Live API checked: create, bad input 400, concurrent claims 200/409, illegal transition 409, walk to delivered with 4 events, missing case 404. Shelters loaded (382) and live DUSIB refresh updated 283 (first run parsed 0 once; guard kept data, rerun fine). Web app not yet pointed at the live API.
 - [x] Web app on the live API (Dec 17): clicked through spotter report, crew claim / en route / picked up, caretaker confirm arrival, coordinator cancel; history shows all 4 events, no console errors. Browser location was stubbed in the test page because the preview pane blocks it.
-- [ ] Spotter without GPS (denied or unavailable) cannot report yet: accept a typed landmark and geocode it (fits the Day 2 enrichment task).
+- [x] Spotter without GPS: types a landmark; the API geocodes it with Amazon Location (Delhi only, match score at least 0.85, D-26) and tells the spotter where it placed the case. Checked live: Nizamuddin station and Hanuman Mandir placed; nonsense rejected with 400.
 - [ ] Voice notes: record about 10 today (team and family, staged scenarios), label in `eval/labels.csv` per `eval/README.md`
 - [ ] Map on coordinator and crew screens: MapLibre + Amazon Location map tiles (needs a Location API key resource in the template), shelters and cases as markers
-- [ ] Add `GET /shelters` to the API (reads `Shelters` table) for the map and the destination rules
+- [x] `GET /shelters`: all 382 shelters from `shelters.json` with latest spare beds (283 have a night count). Checked live.
 
 ## Next: Day 2 (Dec 18)
 - [ ] Spotter screen: photo + GPS + voice/text; presigned S3 upload; case appears instantly

@@ -3,7 +3,7 @@ main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
 nav { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
 button { padding: .5rem .9rem; margin: .25rem .25rem 0 0; cursor: pointer; }
 button[aria-pressed="true"] { font-weight: 700; outline: 2px solid currentColor; }
-textarea { width: 100%; box-sizing: border-box; }
+textarea, input#landmark { width: 100%; box-sizing: border-box; }
 .cases { list-style: none; padding: 0; }
 .cases li { border: 1px solid #8884; border-radius: 6px; padding: .6rem; margin-bottom: .5rem; }
 .muted { opacity: .7; }
