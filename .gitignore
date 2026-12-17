@@ -10,3 +10,4 @@ node_modules/
 web/dist/
 .build/
 eval/asr/
+web/site.zip

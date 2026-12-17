@@ -37,7 +37,7 @@
 - [x] 40 situation cards (`eval/RECORDING.md`) with labels pre-filled in `eval/labels.csv`, landmarks from OpenStreetMap (D-37)
 - [ ] Record the 40 notes into `eval/audio/` (gitignored); fix any label row that differs from what was said; then `python3 eval/freeze_split.py` once
 - [x] Map on coordinator and crew screens (`web/src/CaseMap.jsx`): MapLibre + Amazon Location tiles via API key `raat-rescue-ops-map` (D-27); shelters coloured by spare beds, open cases in orange, click for details. Checked in the browser.
-- [ ] When web hosting exists, add its domain to `MapKey` `AllowReferers` in `backend/template.yaml`.
+- [x] Web app hosted on Amplify Hosting: https://main.dfj1qn8mebo0c.amplifyapp.com; API CORS, bucket CORS and map key locked to it plus localhost (D-40)
 - [x] `GET /shelters`: all 382 shelters from `shelters.json` with latest spare beds (283 have a night count). Checked live.
 
 ## Next: Day 2 (Dec 18)

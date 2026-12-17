@@ -19,7 +19,7 @@ Resources:
         ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]
       CorsConfiguration:  # browser uploads photos/voice notes with presigned POSTs
         CorsRules:
-          - AllowedOrigins: ["http://localhost:5173"]  # add the hosting domain later
+          - AllowedOrigins: ["http://localhost:5173", "https://main.dfj1qn8mebo0c.amplifyapp.com"]  # dev server and Amplify Hosting
             AllowedMethods: [POST, GET]
             AllowedHeaders: ["*"]
       LifecycleConfiguration:  # photos, voice notes and transcripts are kept 7 days only
@@ -32,10 +32,11 @@ Resources:
     Properties:
       KeyName: raat-rescue-ops-map
       NoExpiry: true
+      ForceUpdate: true  # Location refuses changes to a key used in the last 7 days without it
       Restrictions:
         AllowActions: ["geo-maps:GetTile", "geo-maps:GetStaticMap"]
         AllowResources: [!Sub "arn:aws:geo-maps:${AWS::Region}::provider/default"]
-        AllowReferers: ["http://localhost:5173/*"]  # add the Amplify domain when hosting exists
+        AllowReferers: ["http://localhost:5173/*", "https://main.dfj1qn8mebo0c.amplifyapp.com/*"]  # dev server and Amplify Hosting
 
   UserPool:  # staff logins; spotters (the public) report without one
     Type: AWS::Cognito::UserPool
@@ -77,7 +78,7 @@ Resources:
               issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
               audience: [!Ref UserPoolClient]
       CorsConfiguration:
-        AllowOrigins: ["*"]  # shortcut: lock to the Amplify domain once it exists
+        AllowOrigins: ["http://localhost:5173", "https://main.dfj1qn8mebo0c.amplifyapp.com"]  # dev server and Amplify Hosting
         AllowMethods: [GET, POST]
         AllowHeaders: [content-type, authorization]
 
