@@ -261,12 +261,31 @@ function Login({ onUser }) {
   )
 }
 
+// caretaker picks their shelter once (kept on this phone); the list then shows only people heading there
+function MyShelter({ value, onChange }) {
+  const [shelters, setShelters] = useState([])
+  useEffect(() => { api('/shelters').then((l) => setShelters(l.sort((a, b) => a.name.localeCompare(b.name))), () => {}) }, [])
+  return (
+    <>
+      <label htmlFor="myshelter">My shelter</label>
+      <select id="myshelter" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">All shelters</option>
+        {shelters.map((s) => <option key={s.shelter_id} value={s.shelter_id}>{s.name} ({s.shelter_id})</option>)}
+      </select>
+    </>
+  )
+}
+
 function Board({ role, user }) {
   const { cases, error, setError, reload } = useCases()
   const crew = user.name
   const act = (path, body) => api(path, { method: 'POST', body })
     .then(reload, (e) => setError(e.message))
   const [route, setRoute] = useState(null)
+  const [mine, setMine] = useState(() => localStorage.getItem('rro-shelter') || '')
+  const pickShelter = (id) => { localStorage.setItem('rro-shelter', id); setMine(id) }
+  const incoming = cases.filter((c) => c.destination?.shelter_id === mine)
+  const shown = role === 'caretaker' && mine ? incoming : cases
   // claim, then let the rules pick a shelter and a backup on real road times
   const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: crew } }) // API ignores it for crews
     .then(() => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} }))
@@ -330,10 +349,17 @@ function Board({ role, user }) {
           {route.left_for_another_van.length > 0 && ` · Too many for 6 seats: #${route.left_for_another_van.map((id) => id.slice(0, 6)).join(', #')}`}
         </p>
       )}
+      {role === 'caretaker' && <MyShelter value={mine} onChange={pickShelter} />}
+      {role === 'caretaker' && mine && (
+        <p className="note">
+          {incoming.length} incoming
+          {incoming.length > 0 && `, closest ${Math.min(...incoming.map((c) => c.destination.road_minutes))} min away by road`}
+        </p>
+      )}
       {error && <p role="alert" className="error">{error}</p>}
       {role === 'coordinator' && <><Assistant act={act} /><MorningReport /></>}
       {['crew', 'coordinator'].includes(role) && <CaseMap cases={cases} />}
-      <CaseList cases={cases} actions={actions} />
+      <CaseList cases={shown} actions={actions} />
     </>
   )
 }

@@ -62,6 +62,8 @@
 - [ ] Score the DEV split vs the keyword baseline once notes are labelled; log in `decisions.md`
 
 ## Next: Day 4 (Dec 20)
+- [x] Phone layout: 16px inputs (no zoom on focus), 44px buttons, spaced labels. Checked at 375 px on the spotter screen
+- [x] Caretaker picks "My shelter" (kept on the phone): list shows only people heading there, with "N incoming". Not yet seen in a browser (needs a caretaker login); the API still lets any caretaker confirm any case
 - [x] End-to-end demo script written: `docs/demo-script.md` (D-35)
 - [ ] Run the demo script cleanly with 3 browsers (needs staff passwords) (report → delivered; refusal → re-check; can't take → re-route; agent proposal; morning report)
 - [x] Secrets and contact-details scan; evidence fact-check (D-35, D-36)
