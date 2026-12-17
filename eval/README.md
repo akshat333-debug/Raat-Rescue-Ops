@@ -9,6 +9,10 @@ Real Hindi/Hinglish voice notes recorded by the team and families, describing **
 3. Add one row to `labels.csv` with what a careful human hears. Label **before** running any model on it.
 4. When about 40 rows exist, run `python3 eval/freeze_split.py` once. It writes `split.json` (15 DEV / 25 TEST)
    and refuses to run again. Tune only on DEV; score TEST once on Day 4.
+5. Score: `python3 eval/score_intake.py dev baseline` and `python3 eval/score_intake.py dev llm` (needs AWS login).
+   Fields: count, gender, age group (exact), flags (exact set, plus precision and recall per flag), landmark
+   (geocoded with the live API's rules, right if within 300 m of the labelled place). A failed extractor call
+   counts as wrong. Input is the labelled transcript, so this scores extraction, not Transcribe.
 
 `labels.csv` columns:
 - `id`, `speaker` (initials), `setting` (street/indoor/vehicle)

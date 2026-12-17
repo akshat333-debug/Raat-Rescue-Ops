@@ -57,12 +57,13 @@
 - [x] Morning report Lambda (06:00 IST cron + "Make report now"): counts in code, LLM narrative, shown in app (D-34)
 - [ ] SES email of the morning report to verified team addresses (needs the team's OK and verified emails)
 - [x] Polly Kajal audio for crew instructions (D-34): "Hear in Hindi" on the crew's own cases
-- [ ] Score the DEV split (`eval/score_intake.py`) vs the keyword baseline; log in `decisions.md`
+- [x] Scorer `eval/score_intake.py` with 6 tests, written before any labels exist (D-36)
+- [ ] Score the DEV split vs the keyword baseline once notes are labelled; log in `decisions.md`
 
 ## Next: Day 4 (Dec 20)
 - [x] End-to-end demo script written: `docs/demo-script.md` (D-35)
 - [ ] Run the demo script cleanly with 3 browsers (needs staff passwords) (report → delivered; refusal → re-check; can't take → re-route; agent proposal; morning report)
-- [x] Secrets and contact-details scan; evidence fact-check (D-35)
+- [x] Secrets and contact-details scan; evidence fact-check (D-35, D-36)
 - [ ] Audits before submit: requirements vs judging brief after the browser run; code audit redo (D-31 was Dec 17); safety (no LLM decisions)
 - [ ] TEST split score (once); log it
 - [x] README for judges, architecture diagram (`docs/architecture.md`) (D-35)
