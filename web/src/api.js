@@ -1,4 +1,4 @@
-import { token } from './auth'
+import { signOut, token } from './auth'
 
 const BASE = import.meta.env.VITE_API_URL // set in web/.env.local (ApiUrl output of backend/deploy.sh)
 
@@ -9,6 +9,10 @@ export async function api(path, { method = 'GET', body } = {}) {
     headers: { 'content-type': 'application/json', ...(token() && { authorization: `Bearer ${token()}` }) },
     body: body && JSON.stringify(body),
   })
+  if (r.status === 401 && token()) {  // login expired: drop it and show the sign-in screen
+    signOut()
+    location.reload()
+  }
   const data = await r.json()
   if (!r.ok) throw new Error(data.error || r.statusText)
   return data

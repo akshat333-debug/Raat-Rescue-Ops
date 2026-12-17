@@ -55,7 +55,7 @@ export default function CaseMap({ cases }) {
   }, [])
 
   useEffect(() => {
-    if (ready) map.current.getSource('cases').setData(points(cases, (c) => ({ label: `${c.state}: ${c.text}` })))
+    if (ready) map.current.getSource('cases').setData(points(cases, (c) => ({ label: `${c.state}: ${c.text || c.transcript || 'voice note'}` })))
   }, [ready, cases])
 
   if (!KEY) return <p className="muted">Map off: set VITE_MAP_KEY in web/.env.local.</p>

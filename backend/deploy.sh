@@ -8,8 +8,12 @@ BUCKET=${1:?artifact bucket, e.g. rro-sam-artifacts-xxxxxx}
 REGION=ap-southeast-2
 cd "$(dirname "$0")"
 # AI deps for the enrich Lambda, as linux arm64 wheels (sam build would fetch macOS ones)
-rm -rf ../.build/ai-layer && ../.venv/bin/pip install -q --platform manylinux2014_aarch64 --python-version 3.12 \
-  --only-binary=:all: -r layers/ai/requirements.txt -t ../.build/ai-layer/python
+# reinstalled only when requirements change, so an unchanged layer is not re-uploaded (48 MB)
+if ! cmp -s layers/ai/requirements.txt ../.build/ai-layer.req; then
+  rm -rf ../.build/ai-layer && ../.venv/bin/pip install -q --platform manylinux2014_aarch64 --python-version 3.12 \
+    --only-binary=:all: -r layers/ai/requirements.txt -t ../.build/ai-layer/python
+  cp layers/ai/requirements.txt ../.build/ai-layer.req
+fi
 sam build
 sam package --s3-bucket "$BUCKET" --s3-prefix raat-rescue-ops --output-template-file .aws-sam/packaged.yaml --region $REGION
 AWS_REGION=$REGION ../.venv/bin/python translate.py .aws-sam/packaged.yaml .aws-sam/cfn.json

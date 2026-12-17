@@ -40,7 +40,7 @@ ALLOWED_FROM = {
     "denied_at_shelter": ("picked_up", "rerouted"),
     "rerouted": ("denied_at_shelter",),
     "duplicate": ("reported", "triaged"),
-    "cancelled": ("reported", "triaged", "claimed", "en_route"),
+    "cancelled": ("reported", "triaged", "claimed", "en_route", "refused"),
 }
 
 

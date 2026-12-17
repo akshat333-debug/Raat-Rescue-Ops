@@ -65,6 +65,9 @@ Resources:
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      DefaultRouteSettings:  # public report routes start paid AI calls; cap the rate so spam cannot drain the budget
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 10
       Auth:
         DefaultAuthorizer: Staff
         Authorizers:

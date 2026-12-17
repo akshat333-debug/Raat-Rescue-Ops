@@ -69,15 +69,21 @@ def _require(groups, *allowed):
         raise Forbidden(f"needs one of: {', '.join(allowed + ('coordinator',))}")
 
 
+def _own_case(cid, user, groups):
+    if "coordinator" not in groups:
+        case = S.get_case(cid)
+        if case and case.get("crew_id") != user:
+            raise Forbidden("only the van that claimed this case can do that")
+
+
 def _check_move(cid, to, user, groups):
     if "coordinator" in groups:
         return
     role = next((g for g, moves in MOVES.items() if to in moves and g in groups), None)
     if role is None:
         raise Forbidden(f"your role cannot move a case to {to}")
-    case = S.get_case(cid)
-    if role == "crew" and case and case.get("crew_id") != user:
-        raise Forbidden("only the van that claimed this case can move it")
+    if role == "crew":
+        _own_case(cid, user, groups)
 
 
 def _report(body):
@@ -96,8 +102,8 @@ def _report(body):
                 "landmark_match": found[2], "location_source": "landmark"}
     if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (lat, lon)):
         raise ValueError("lat and lon must be numbers")
-    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-        raise ValueError("lat/lon out of range")
+    if not geo.in_delhi(lat, lon):  # also rejects NaN; shelters and routing cover Delhi only
+        raise ValueError("your location is outside Delhi; type the nearest landmark instead")
     return {"lat": float(lat), "lon": float(lon), "text": text, "location_source": "gps"}
 
 
@@ -192,6 +198,7 @@ def handler(event, context):
             return _resp(201, case)
         if route == "POST /cases/{id}/destination":
             _require(groups, "crew")
+            _own_case(cid, user, groups)
             out = _destination(cid, actor)
             return _resp(200, out) if out else _resp(404, {"error": "not found"})
         if route == "POST /crews/{crew}/route":
@@ -203,7 +210,7 @@ def handler(event, context):
         if route == "POST /uploads":
             return _resp(200, _upload(body))
         if route == "GET /shelters":
-            return _resp(200, list(json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read()).values()))
+            return _resp(200, _shelters())
         if route in ("GET /cases", "GET /cases/{id}"):
             _require(groups, "crew", "caretaker", "spotter")
         if route == "GET /cases":

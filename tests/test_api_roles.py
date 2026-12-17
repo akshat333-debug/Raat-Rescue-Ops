@@ -62,6 +62,20 @@ class RolesTest(unittest.TestCase):
     def test_coordinator_can_cancel(self):
         self.assertEqual(self.call("POST /cases/{id}/transition", "coord-1", "[coordinator]", self.cid, {"to": "cancelled"}), 200)
 
+    def test_another_van_cannot_set_the_destination(self):
+        self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid)
+        self.assertEqual(self.call("POST /cases/{id}/destination", "van-9", "[crew]", self.cid), 403)
+
+    def test_coordinator_can_cancel_a_refused_case(self):
+        self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid)
+        self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": "refused"})
+        self.assertEqual(self.call("POST /cases/{id}/transition", "coord-1", "[coordinator]", self.cid, {"to": "cancelled"}), 200)
+
+    def test_report_from_outside_delhi_is_refused_with_a_hint(self):
+        r = self.app.handler(ev("POST /cases", body={"lat": 22.72, "lon": 75.86, "text": "t"}), None)  # Indore
+        self.assertEqual(r["statusCode"], 400)
+        self.assertIn("landmark", r["body"])
+
 
 if __name__ == "__main__":
     unittest.main()

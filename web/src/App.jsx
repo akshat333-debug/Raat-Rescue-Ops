@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import CaseMap from './CaseMap'
@@ -11,7 +11,7 @@ function useCases() {
   const [cases, setCases] = useState([])
   const [error, setError] = useState('')
   const reload = useCallback(() => {
-    api('/cases').then(setCases, (e) => setError(e.message))
+    api('/cases').then((c) => { setCases(c); setError('') }, (e) => setError(e.message))
   }, [])
   useEffect(() => {
     reload()
@@ -27,6 +27,8 @@ const byPriority = (a, b) => (RANK[a.priority] ?? 3) - (RANK[b.priority] ?? 3) |
 function VoiceNote({ blob, setBlob }) {
   const rec = useRef(null)
   const [recording, setRecording] = useState(false)
+  const src = useMemo(() => blob && URL.createObjectURL(blob), [blob])
+  useEffect(() => () => src && URL.revokeObjectURL(src), [src])
   async function start() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     const r = new MediaRecorder(stream)
@@ -49,7 +51,7 @@ function VoiceNote({ blob, setBlob }) {
     <p>
       {recording ? <button type="button" onClick={stop}>Stop recording</button>
         : <button type="button" onClick={start}>{blob ? 'Record again' : 'Record voice note (Hindi OK)'}</button>}
-      {blob && !recording && <audio controls src={URL.createObjectURL(blob)} />}
+      {src && !recording && <audio controls src={src} />}
     </p>
   )
 }
@@ -72,7 +74,7 @@ function Spotter() {
     e.preventDefault()
     setBusy(true)
     try {
-      const where = pos ? pos : { landmark }
+      const where = landmark.trim() ? { landmark } : pos // a typed landmark wins over GPS
       const media = {}
       if (photo) media.photo_key = await upload('photo', photo)
       if (voice) media.audio_key = await upload('audio', voice)
@@ -94,15 +96,10 @@ function Spotter() {
       <label htmlFor="desc">Who needs help, and where?</label>
       <textarea id="desc" value={text} onChange={(e) => setText(e.target.value)} rows={4}
         placeholder="AIIMS gate 2, budhe baba, kaanp rahe hain" maxLength={1000} />
-      {pos === false ? (
-        <>
-          <label htmlFor="landmark">No GPS. Nearest landmark?</label>
-          <input id="landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} maxLength={200}
-            placeholder="AIIMS gate 2, Ansari Nagar" />
-        </>
-      ) : (
-        <p className="muted">{pos ? `Location ${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}` : 'Getting location…'}</p>
-      )}
+      <p className="muted">{pos ? `GPS ${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}` : pos === false ? 'No GPS.' : 'Getting location…'}</p>
+      <label htmlFor="landmark">{pos ? 'Or the nearest landmark (use if GPS is wrong)' : 'Nearest landmark'}</label>
+      <input id="landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} maxLength={200}
+        placeholder="AIIMS gate 2, Ansari Nagar" />
       <label htmlFor="photo">Photo (optional; only if the person agrees)</label>
       <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
         onChange={(e) => setPhoto(e.target.files[0] || null)} />
@@ -187,7 +184,7 @@ function Board({ role, user }) {
     .then(reload, (e) => setError(e.message))
   const [route, setRoute] = useState(null)
   // claim, then let the rules pick a shelter and a backup on real road times
-  const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: {} })
+  const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: crew } }) // API ignores it for crews
     .then(() => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} }))
     .then(reload, (e) => setError(e.message))
   function planRoute() {
@@ -207,6 +204,8 @@ function Board({ role, user }) {
     }
     if (role === 'caretaker' && c.state === 'picked_up')
       return <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'delivered' })}>Confirm arrival</button>
+    if (role === 'coordinator' && c.state === 'refused')
+      return <button onClick={() => act(`/cases/${c.case_id}/transition`, { to: 'cancelled' })}>Cancel</button>
     if (role === 'coordinator' && ['reported', 'triaged'].includes(c.state))
       return (
         <>

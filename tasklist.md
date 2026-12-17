@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~19:00 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~20:00 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Current focus:** Team sets test passwords (README) and tries each role. Then Day 3: live updates, caretaker re-route, refusal re-check, coordinator agent.
 
@@ -60,7 +60,7 @@
 
 ## Next: Day 4 (Dec 20)
 - [ ] End-to-end demo script in `docs/` run cleanly with 3 browsers (report → delivered; refusal → re-check; can't take → re-route; agent proposal; morning report)
-- [ ] Audits: requirements vs judging brief (`project.md` §7); code audit (dead code, hardcoded values); safety (no LLM decisions); secrets and contact-details scan
+- [ ] Audits (code audit done Dec 17, D-31; redo before submit): requirements vs judging brief (`project.md` §7); code audit (dead code, hardcoded values); safety (no LLM decisions); secrets and contact-details scan
 - [ ] TEST split score (once); log it
 - [ ] README for judges, architecture diagram (`docs/`)
 - [ ] 3-minute video (shows AWS; staged cases labelled) → YouTube
