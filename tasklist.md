@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~16:00 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~16:45 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 1 leftovers: voice notes (team), next: Day 2 items. Stack `raat-rescue-ops` is live (deploy with `backend/deploy.sh`, D-25).
+**Current focus:** Day 2. Rules done (priority, duplicates, destination, route order; D-28). Next: check Transcribe + mantle access, then enrichment and uploads.
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -43,9 +43,9 @@
 - [ ] Spotter screen: photo + GPS + voice/text; presigned S3 upload; case appears instantly
 - [ ] Enrichment Lambda: Transcribe hi-IN → Strands agent extraction (pick model, D-14) → geocode landmark → rules priority (flags + Open-Meteo minimum temperature); medical flag shows "Call 112 / 102"
 - [ ] Keyword-rules baseline extractor (for the eval comparison)
-- [ ] Duplicate suggestion (150 m, 2 h, count + gender; D-22) with tests
-- [ ] Destination rules: suitability by `purpose`, spare beds (with staleness), Location route time; always a backup; tests
-- [ ] Crew screen: live queue, claim, night route (route matrix + nearest-neighbour + 2-opt, seat capacity); tests for the route ordering
+- [ ] Duplicate suggestion (150 m, 2 h, count + gender; D-22) with tests. Rule and tests done (D-28); wire into the API/board
+- [ ] Destination rules: suitability by `purpose`, spare beds (with staleness), Location route time; always a backup; tests. Rule and tests done (D-28); needs road times (route matrix) and wiring
+- [ ] Crew screen: live queue, claim, night route (route matrix + nearest-neighbour + 2-opt, seat capacity); tests for the route ordering. Ordering and tests done (D-28); needs route matrix and screen
 - [ ] Cognito user pool with groups; login on the web app
 
 ## Next: Day 3 (Dec 19)
