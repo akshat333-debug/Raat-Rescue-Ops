@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 17, 2026, ~17:15 IST by Akshat's Claude session.
+**Last updated:** Dec 17, 2026, ~19:00 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 3 built and checked live. Team: set passwords and click through each role; record and label voice notes so the DEV split can be scored. Next: demo script in `docs/`, DEV scoring, Day 4 audits.
+**Current focus:** Day 3 built; demo script, architecture doc and judges README written (D-35). Team: set passwords and run `docs/demo-script.md`; record and label voice notes so DEV/TEST can be scored. Biggest open gap: no intake accuracy number yet.
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -60,10 +60,12 @@
 - [ ] Score the DEV split (`eval/score_intake.py`) vs the keyword baseline; log in `decisions.md`
 
 ## Next: Day 4 (Dec 20)
-- [ ] End-to-end demo script in `docs/` run cleanly with 3 browsers (report → delivered; refusal → re-check; can't take → re-route; agent proposal; morning report)
-- [ ] Audits (code audit done Dec 17, D-31; redo before submit): requirements vs judging brief (`project.md` §7); code audit (dead code, hardcoded values); safety (no LLM decisions); secrets and contact-details scan
+- [x] End-to-end demo script written: `docs/demo-script.md` (D-35)
+- [ ] Run the demo script cleanly with 3 browsers (needs staff passwords) (report → delivered; refusal → re-check; can't take → re-route; agent proposal; morning report)
+- [x] Secrets and contact-details scan; evidence fact-check (D-35)
+- [ ] Audits before submit: requirements vs judging brief after the browser run; code audit redo (D-31 was Dec 17); safety (no LLM decisions)
 - [ ] TEST split score (once); log it
-- [ ] README for judges, architecture diagram (`docs/`)
+- [x] README for judges, architecture diagram (`docs/architecture.md`) (D-35)
 - [ ] 3-minute video (shows AWS; staged cases labelled) → YouTube
 - [ ] Delete test stacks / check spend
 - [ ] Make the repo public before Dec 20 8 AM; submit

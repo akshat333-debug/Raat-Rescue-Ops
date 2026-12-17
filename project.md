@@ -16,9 +16,9 @@ Delhi has about **10,000 empty night-shelter beds every night** while people fre
 
 ## 3. Evidence (sources in `decisions.md` D-15 / D-16)
 - **DUSIB's own occupancy data** (our analysis of 382 shelters, tuning nights only): overflow is just 33–45 people a night, while 10,000–10,600 beds are empty. So the bottleneck is getting people in, not beds.
-- **15 rescue teams** (vehicle, driver, two attendants) cover the city, 10 pm–4 am ([NewsDrum](https://www.newsdrum.in/national/as-mercury-dips-delhi-govt-rolls-out-winter-action-plan-to-shelter-homeless-10754978)).
-- **More than 4,400 people rescued** between Nov 15 and Dec 31, mostly in December ([ThePrint](https://theprint.in/india/delhi-govts-night-shelter-provides-nutritious-meals-to-homeless-this-winter/2428326)). Year to be confirmed; likely winter 2025-26.
-- **About 1,167 people refused to move**, citing theft, fights and lack of space ([DNA](https://www.dnaindia.com/delhi/report-why-homeless-prefer-to-sleep-on-roads-than-in-night-shelters-2575443)).
+- **15 rescue teams** (vehicle, driver, two attendants) cover the city, 10 pm–4 am, under DUSIB's Winter Action Plan 2025-26 ([NewsDrum/PTI, 14 Nov 2025](https://www.newsdrum.in/national/as-mercury-dips-delhi-govt-rolls-out-winter-action-plan-to-shelter-homeless-10754978)).
+- **More than 4,400 people rescued** between Nov 15 and Dec 31, 2024 (621 in November, 3,826 in December), per a PTI report dated 2 Jan 2025 ([ThePrint](https://theprint.in/india/delhi-govts-night-shelter-provides-nutritious-meals-to-homeless-this-winter/2428326), [NewsDrum](https://www.newsdrum.in/national/delhi-govts-night-shelter-provides-nutritious-meals-to-homeless-this-winter-8586189)). Winter 2024-25, inferred from the report date.
+- **About 1,167 people refused to move**, citing theft, fights and lack of space ([DNA](https://www.dnaindia.com/delhi/report-why-homeless-prefer-to-sleep-on-roads-than-in-night-shelters-2575443), **Jan 2018**, likely winter 2017-18; an old figure, cite it with its year).
 - **204 unidentified bodies** found on Delhi's streets, 1 Dec 2025 to 6 Jan 2026 ([The Patriot](https://thepatriot.in/?p=80553)).
 - **Some shelters deny entry** to people without Aadhaar or a phone number ([ThePrint](https://theprint.in/india/civil-society-organisations-urge-dusib-to-ensure-shelter-for-homeless-without-id/2418977)).
 - **What exists:** DUSIB's *Rain Basera* app (Play Store, 500+ downloads, updated 30 Nov 2026). It covers the nearest shelter, a photo complaint and complaint status. No dispatch, routing, live beds, caretaker handoff or follow-up. **We are the operations layer behind such reports.**
@@ -54,7 +54,7 @@ Delhi has about **10,000 empty night-shelter beds every night** while people fre
 9. **Morning report** (06:00, EventBridge cron).
    - Counts computed in code: rescued, refused by reason, still open, shelter denials.
    - The LLM writes the narrative.
-   - Shown in the app; emailed via SES to verified team addresses.
+   - Shown in the app. SES email not built (needs the team's OK and verified addresses, D-34).
 
 **Safety rule:** the LLM extracts fields and writes text. Priority, destination, re-check timing and every state change are plain code. The agent proposes and humans confirm.
 

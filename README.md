@@ -4,6 +4,15 @@ Incident management for cold-night rescue in Delhi. Spotters, van crews, shelter
 
 Built on AWS for WeMakeDevs Winter Hacks (Dec 17–20, 2026) by team FrostByte.
 
+## For judges
+- **The problem:** Delhi's own shelter data (our analysis of DUSIB's nightly reports, 382 shelters) shows about 10,000 empty beds a night, while 204 unidentified bodies were found on Delhi's streets between 1 Dec 2025 and 6 Jan 2026. The beds exist; the night rescue operation (15 vans for the city) is what fails. Sources: [`project.md`](project.md) §3.
+- **What it does:** a spotter reports a person in the cold (photo, Hindi voice note, GPS or landmark). The system triages it, a van claims it and gets a suitable shelter with real road times, the caretaker confirms arrival or says "can't take" and the case is re-routed, a refusal on a night colder than 10°C schedules a re-check 2 hours later, and a coordinator assistant suggests actions that a human confirms. A morning report counts the night.
+- **AWS:** Lambda, API Gateway, Cognito, S3, Bedrock (via Strands Agents), Transcribe, Polly, Amazon Location, EventBridge Scheduler and cron, SAM. Diagram: [`docs/architecture.md`](docs/architecture.md).
+- **Safety:** the AI extracts fields and writes text. Priority, shelter choice, timers and every state change are plain code with an audit log. Medical cases show "Call 112 / 102"; we never replace emergency services.
+- **Honesty:** every case in the demo is staged by the team. Shelter data, road times, forecasts and all AWS calls are real.
+- **Try it:** [`docs/demo-script.md`](docs/demo-script.md).
+
+## Docs
 - Plan: [`project.md`](project.md)
 - Decisions: [`decisions.md`](decisions.md)
 - Progress: [`tasklist.md`](tasklist.md)
