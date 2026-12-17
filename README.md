@@ -1,6 +1,6 @@
 # Raat Rescue Ops
 
-Delhi has about 10,000 empty shelter beds on a winter night, and people still die in the cold on its streets. The beds exist; getting each person to one is what fails. Raat Rescue Ops tracks every report of someone out in the cold until that person is confirmed inside a shelter, or re-checked later if they said no.
+Delhi has about 10,000 empty shelter beds on a winter night, yet every winter unidentified bodies are found on its streets, most believed homeless. The beds exist; getting each person to one is what fails. Raat Rescue Ops tracks every report of someone out in the cold until that person is confirmed inside a shelter, or re-checked later if they said no.
 
 **Live:** https://main.dfj1qn8mebo0c.amplifyapp.com  ·  Built on AWS for WeMakeDevs Winter Hacks (Dec 17–20, 2026) by team FrostByte.
 

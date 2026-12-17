@@ -4,7 +4,7 @@ Team FrostByte · WeMakeDevs **Winter Hacks** (AWS Builder Center, Bharat Builds
 Progress: `tasklist.md`. Choices and reasons: `decisions.md`. Read both before working.
 
 ## 1. Pitch
-Delhi has about **10,000 empty night-shelter beds every night** while people freeze on the street. The beds are there; what fails is the night rescue operation. Raat Rescue Ops is the **incident-management system for cold-night rescue**. Spotters, van crews, shelter caretakers and a coordinator share one live board. Every report is tracked until the person is confirmed inside a shelter, or re-checked later if they refused.
+Delhi has about **10,000 empty night-shelter beds every night** while people sleep on the street in the cold. The beds are there; what fails is the night rescue operation. Raat Rescue Ops is the **incident-management system for cold-night rescue**. Spotters, van crews, shelter caretakers and a coordinator share one live board. Every report is tracked until the person is confirmed inside a shelter, or re-checked later if they refused.
 
 ## 2. The person and the moment
 - **11:40 pm, 5°C, outside AIIMS gate 2.** A passer-by sees an old man shivering under a flyover. Today they can file a complaint in the Rain Basera app and never learn what happened.
@@ -115,7 +115,7 @@ Each transition is one conditional write that checks the expected prior state an
 Also: public repo (history after Dec 17), team code YT8QGW, Builder Center student verification for each member, $100 credits form if needed.
 
 ## 8. Video plan (3 minutes)
-- **0:00–0:20:** the night: 10,000 empty beds vs people on the street (DUSIB's own numbers), and the 204 deaths.
+- **0:00–0:20:** the night: 10,000 empty beds vs people on the street (DUSIB's own numbers), and the 204 unidentified bodies (causes not given).
 - **0:20–1:50:** one staged case live on three phones. Spotter voice note → enriched case on the coordinator map → crew claims it and gets the route → caretaker sees "2 incoming, 9 min" → confirms arrival → case closed.
 - **1:50–2:20:** a refusal: blanket logged, then the re-check firing 2 hours later; a shelter "can't take" leading to an automatic re-route.
 - **2:20–2:45:** the coordinator agent finds unattended cases and proposes a reassignment; the morning report.
