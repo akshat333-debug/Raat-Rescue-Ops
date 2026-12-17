@@ -3,7 +3,7 @@
 Real Hindi/Hinglish voice notes recorded by the team and families, describing **staged** scenarios
 (no real homeless people). Goal: about 40 notes.
 
-1. Record the 40 situations in [`RECORDING.md`](RECORDING.md), in your own words (phone voice memo, 5–20 s).
+1. Record the 40 scripts in [`RECORDING.md`](RECORDING.md) (phone voice memo, 5–20 s).
 2. Save audio as `eval/audio/<id>.m4a` (gitignored; commit audio only if every speaker agrees).
 3. `labels.csv` is already filled from the situation cards (written Dec 17, before any recording or model run).
    Fix a row only where your recording says something different. Never change a label after seeing a model's output.
