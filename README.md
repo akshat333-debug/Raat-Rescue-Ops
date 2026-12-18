@@ -22,7 +22,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 
   | Screen | Username | Password |
   |---|---|---|
-  | Van | `van-7` | <!-- demo-password -->`(not set yet)` |
+  | Van | `van-7` | <!-- demo-password -->`amazondemo1` |
   | Shelter | `caretaker-1` | same |
   | Control room (sees every screen) | `coordinator-1` | same |
 
