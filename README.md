@@ -83,7 +83,7 @@ Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backen
 - **Typed landmarks are picked, not guessed.** One name can match many places (five "Hanuman Mandir" in five areas; "Jama Masjid" once geocoded to a mosque 10 km away). The spotter now chooses from up to 5 Delhi matches, each shown with its area. Loose text still lists loosely matching places, so the choice relies on the spotter reading the areas.
 - **Paid AI routes are rate-limited** for the public demo logins: assistant 1 call per 5 s, morning report 1 per 10 s, new reports 1 per second, place lookups 2 per second.
 - **Morning report** is shown in the app only; email (SES) is not built.
-- **Intake accuracy:** being measured on 40 scripted notes recorded in the team's own voices (`eval/`). Until that number is in, we claim only that the pipeline works end to end.
+- **Intake accuracy (held-out TEST, 25 real voice notes, scored once):** Transcribe hi-IN + GLM-5 got count 25/25, gender 24/25, age group 25/25, flags exactly right 24/25, landmark within 300 m 14/23. Keyword-rules baseline on the same transcripts: 15/25, 17/25, 16/25, 15/25, 2/23. Notes are the team and families reading 40 staged situation cards (not spontaneous speech); labels were written before any recording. DEV (15 notes) was used to fix the prompt and pick the model. Details: [`eval/results.txt`](eval/results.txt), D-49.
 
 ## Hosting (Amplify Hosting, manual deploy)
 ```bash

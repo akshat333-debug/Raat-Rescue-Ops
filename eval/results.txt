@@ -1,0 +1,29 @@
+# TEST run, Dec 18 2026 22:26 IST, split frozen Dec 18, intake model zai.glm-5, prompt at this commit
+dev / baseline: 15 notes
+  count          10/15  67%
+  gender         9/15  60%
+  age_group      9/15  60%
+  flags_exact    8/15  53%
+  landmark_300m  1/14  7%
+  flags          precision 10/10  recall 10/17
+dev / llm: 15 notes
+  count          15/15  100%
+  gender         14/15  93%
+  age_group      15/15  100%
+  flags_exact    15/15  100%
+  landmark_300m  6/14  43%
+  flags          precision 17/17  recall 17/17
+test / baseline: 25 notes
+  count          15/25  60%
+  gender         17/25  68%
+  age_group      16/25  64%
+  flags_exact    15/25  60%
+  landmark_300m  2/23  9%
+  flags          precision 18/18  recall 18/29
+test / llm: 25 notes
+  count          25/25  100%
+  gender         24/25  96%
+  age_group      25/25  100%
+  flags_exact    24/25  96%
+  landmark_300m  14/23  61%
+  flags          precision 28/29  recall 28/29

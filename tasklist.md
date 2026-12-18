@@ -1,8 +1,8 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 18, 2026, ~16:30 IST by Akshat's Claude session.
+**Last updated:** Dec 18, 2026, ~22:30 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Current focus:** Day 3 built; demo script, architecture doc and judges README written (D-35). Team: set passwords and run `docs/demo-script.md`; record and label voice notes so DEV/TEST can be scored. Biggest open gap: no intake accuracy number yet.
+**Current focus:** Day 3 built; demo script, architecture doc and judges README written (D-35). Team: set passwords and run `docs/demo-script.md`; record and label voice notes so DEV/TEST can be scored. Intake accuracy measured on held-out real voice notes (D-49).
 
 ## How to continue (read this first)
 1. `git pull`, then read `project.md`, `decisions.md`, and this file.
@@ -39,7 +39,7 @@
 - [x] Web app on the live API (Dec 17): clicked through spotter report, crew claim / en route / picked up, caretaker confirm arrival, coordinator cancel; history shows all 4 events, no console errors. Browser location was stubbed in the test page because the preview pane blocks it.
 - [x] Spotter without GPS: types a landmark; the API geocodes it with Amazon Location (Delhi only, match score at least 0.85, D-26) and tells the spotter where it placed the case. Checked live: Nizamuddin station and Hanuman Mandir placed; nonsense rejected with 400.
 - [x] 40 situation cards (`eval/RECORDING.md`) with labels pre-filled in `eval/labels.csv`, landmarks from OpenStreetMap (D-37)
-- [ ] Record the 40 notes into `eval/audio/` (gitignored); fix any label row that differs from what was said; then `python3 eval/freeze_split.py` once
+- [x] 40 notes recorded into `eval/audio/` (gitignored); split frozen Dec 18 (15 DEV / 25 TEST)
 - [x] Map on coordinator and crew screens (`web/src/CaseMap.jsx`): MapLibre + Amazon Location tiles via API key `raat-rescue-ops-map` (D-27); shelters coloured by spare beds, open cases in orange, click for details. Checked in the browser.
 - [x] Web app hosted on Amplify Hosting: https://main.dfj1qn8mebo0c.amplifyapp.com; API CORS, bucket CORS and map key locked to it plus localhost (D-40)
 - [x] `GET /shelters`: all 382 shelters from `shelters.json` with latest spare beds (283 have a night count). Checked live.
@@ -48,7 +48,7 @@
 - [x] Spotter screen: photo + GPS + voice/text; presigned S3 POST (10 MB cap, 7-day expiry); case appears instantly. Upload path checked with curl; the browser mic/camera not yet tried on a phone
 - [x] Enrichment Lambda (`backend/functions/enrich/app.py`, D-29): Transcribe hi-IN → Strands + gpt-oss-120b on mantle → rules priority (flags + Open-Meteo next-12-hour minimum) → duplicate suggestions; medical shows "Call 112 / 102". Checked live: text case triaged urgent in ~15 s; voice case transcribed and flagged as a possible duplicate in ~30 s
 - [x] Keyword-rules baseline extractor (`eval/baseline.py`), frozen before any labels exist
-- [ ] Pick the intake model on DEV (D-14) once voice notes are labelled; gpt-oss-120b is the default
+- [x] Intake model picked on DEV: GLM-5 (D-14); coordinator agent stays on gpt-oss-120b
 - [x] Duplicate suggestion (D-22, D-28): computed during enrichment; coordinator sees "Maybe the same as #…" and confirms with one button. Checked in the browser
 - [x] Destination: `POST /cases/{id}/destination` (crew screen calls it on claim): 8 nearest suitable shelters, Location route matrix road minutes, `rules.pick_destination`, saved on the case with a backup. Checked live: family at Nizamuddin to a Families shelter 4.3 min away, intoxicated man at ISBT to General 3.2 min
 - [x] Crew screen: queue sorted by priority, claim (auto destination + backup), "Plan my route" (`POST /crews/{crew}/route`, real road minutes, 6 seats). Checked in the browser
@@ -63,7 +63,7 @@
 - [ ] SES email of the morning report to verified team addresses (needs the team's OK and verified emails)
 - [x] Polly Kajal audio for crew instructions (D-34): "Hear in Hindi" on the crew's own cases
 - [x] Scorer `eval/score_intake.py` with 6 tests, written before any labels exist (D-36)
-- [ ] Score the DEV split vs the keyword baseline once notes are labelled; log in `decisions.md`
+- [x] DEV scored vs keyword baseline; prompt fixes from DEV (D-49)
 
 ## Next: Day 4 (Dec 20)
 - [x] Phone layout: 16px inputs (no zoom on focus), 44px buttons, spaced labels. Checked at 375 px on the spotter screen
@@ -73,7 +73,7 @@
 - [x] Secrets and contact-details scan; evidence fact-check (D-35, D-36)
 - [x] Full live run of every flow via the deployed system; re-route timing fix; assistant state fix; safety audit (D-39)
 - [ ] Audits before submit: requirements vs judging brief after the browser run of the staff screens
-- [ ] TEST split score (once); log it
+- [x] TEST scored once: GLM-5 count 25/25, flags 24/25, landmark 14/23 vs baseline 15, 15, 2 (D-49, `eval/results.txt`)
 - [x] README for judges, architecture diagram (`docs/architecture.md`) (D-35)
 - [x] Video script with timings and narration: `docs/video-script.md`; known limits listed in `README.md`
 - [x] UI redesign (night theme, progress rail, chips, spotter confirmation), repo cleanup, MIT LICENSE, README rewrite (D-41)
@@ -89,4 +89,4 @@
 ## Team admin
 - [ ] Each member: AWS Builder Center student verification
 - [ ] Claim the $100 credits form if needed (team code YT8QGW)
-- [ ] Open decision: D-14 (model pick). D-13 (NGO outreach) skipped
+- [x] No open decisions: D-14 decided (GLM-5), D-13 (NGO outreach) skipped

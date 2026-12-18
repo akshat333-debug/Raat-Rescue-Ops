@@ -56,7 +56,7 @@ def facts(counts):
 
 def _model():
     global MODEL
-    MODEL = MODEL or extract.make_model()
+    MODEL = MODEL or extract.make_model(extract.AGENT_MODEL_ID)
     return MODEL
 
 

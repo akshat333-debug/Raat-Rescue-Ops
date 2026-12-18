@@ -35,7 +35,7 @@ flowchart LR
   AF <--> S3
   AF -- async invoke --> EF
   EF --> TR[Amazon Transcribe<br/>hi-IN]
-  EF --> BR[Amazon Bedrock<br/>gpt-oss-120b via Strands Agents]
+  EF --> BR[Amazon Bedrock<br/>GLM-5 intake, gpt-oss-120b agent<br/>via Strands Agents]
   EF --> OM[Open-Meteo forecast]
   EF --> S3
   AF --> LOC[Amazon Location<br/>geocode, route matrix]

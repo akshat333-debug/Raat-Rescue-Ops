@@ -148,7 +148,7 @@ data/       parsed DUSIB CSVs (raw HTML is gitignored: it has staff phone number
 ## 11. Risks
 - **Live updates:** AppSync creation may fail on this account. Fall back to polling.
 - **SES sandbox:** email only to verified addresses.
-- **Transcribe on real, noisy Hindi voices is untested.** The eval measures it; typed text remains as a fallback.
+- **Transcribe on real Hindi voices:** measured on 25 held-out notes (D-49); landmark is the weak field, so the spotter picks the place from a list or sends GPS.
 - **Overlap with Rain Basera reporting.** Pitch as the operations layer behind it.
 - **Heavy subject.** Frame it respectfully; never show real homeless people.
 - **Budget cap.** Delete test stacks; pay-per-request only.

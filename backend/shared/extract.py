@@ -1,10 +1,12 @@
 """LLM intake extraction: Hindi/Hinglish report text -> structured fields. The LLM only extracts (D-18);
 priority, destination and state changes are decided by backend/shared/rules.py."""
+import os
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-MODEL_ID = "openai.gpt-oss-120b"  # D-14: default until the DEV split picks a model
+MODEL_ID = os.environ.get("RRO_MODEL", "zai.glm-5")  # intake model picked on the DEV split (D-14); RRO_MODEL lets the eval try others
+AGENT_MODEL_ID = "openai.gpt-oss-120b"  # coordinator agent: tool calls verified with Strands
 
 Flag = Literal["elderly", "child", "sick", "injured", "intoxicated"]
 
@@ -15,7 +17,8 @@ class Intake(BaseModel):
     age_group: Optional[Literal["child", "adult", "elderly"]] = Field(
         None, description="Youngest group present: child if any child; null if not said")
     flags: list[Flag] = Field(default_factory=list, description="Only flags the report states or clearly implies")
-    landmark: Optional[str] = Field(None, description="Place words exactly as the spotter gave them; null if none")
+    landmark: Optional[str] = Field(None, description="The named place only, in English/Latin letters, without words like "
+                                    "'ke paas', 'ke neeche', 'near' (e.g. 'Rajiv Chowk metro'); null if no place is named")
 
 
 SYSTEM = """Reasoning: low
@@ -28,13 +31,18 @@ Speech transcripts usually arrive in Devanagari: the same words apply (बुज
 बेहोश/खून/चोट = injured, बीमार/बुखार/खाँसी = sick, नशे में/शराबी = intoxicated).
 English words count the same: "elderly/old man/old woman" = elderly, "child/kid/baby" = child, "sick/fever/cough" = sick,
 "injured/bleeding/unconscious" = injured, "drunk" = intoxicated, "woman" = female, "man" = male.
-An elderly flag also means age_group elderly (unless a child is there); a child flag means age_group child."""
+Count everyone the report says is there, including family members with them (a mother with her son and daughter is 3;
+"mummy papa aur teen bacche" is 5). A group of men and women, or a family, is gender mixed.
+age_group is the youngest person present: child if anyone is under 18 (a "10 saal ka ladka", "14 saal ke ladke"),
+else adult if any adult (aadmi, aurat, ladka, lady, man, woman with no sign of old age), else elderly.
+Anyone under 18 also gets the child flag; anyone old also gets the elderly flag.
+Write the landmark as the place name alone in English/Latin letters (एम्स = AIIMS, राजीव चौक मेट्रो = Rajiv Chowk metro)."""
 
 
-def make_model():
+def make_model(model_id=None):
     from strands.models.openai import OpenAIModel
 
-    return OpenAIModel(model_id=MODEL_ID, bedrock_mantle_config={"region": "ap-southeast-2"},
+    return OpenAIModel(model_id=model_id or MODEL_ID, bedrock_mantle_config={"region": "ap-southeast-2"},
                        params={"temperature": 0})
 
 

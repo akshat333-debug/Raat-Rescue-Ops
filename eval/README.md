@@ -14,6 +14,22 @@ Real Hindi/Hinglish voice notes recorded by the team and families, describing **
    (geocoded with the live API's rules, right if within 300 m of the labelled place). A failed call counts as
    wrong. Input is the recording through Transcribe, so the number covers speech-to-text plus extraction.
 
+## Results (Dec 18, 2026)
+
+Full output in [`results.txt`](results.txt). TEST was scored once, after the prompt and model were frozen on DEV.
+
+| TEST, 25 notes | keyword baseline | GLM-5 (live) |
+|---|---|---|
+| count | 15/25 | 25/25 |
+| gender | 17/25 | 24/25 |
+| age group | 16/25 | 25/25 |
+| flags, exact set | 15/25 | 24/25 |
+| landmark within 300 m | 2/23 | 14/23 |
+
+Landmark is the weak field: for big sites (AIIMS, Jama Masjid) Amazon Location's point is often 400 to 800 m from the
+OpenStreetMap point we labelled, and one ASR error ("अदपुर" for Azadpur) sends the place elsewhere. In the app the
+spotter picks the place from a list or sends GPS (D-45), so voice landmarks are a fallback.
+
 `labels.csv` columns:
 - `id`, `speaker` (initials), `setting` (street/indoor/vehicle)
 - `transcript`: optional; the scorer uses Amazon Transcribe on the recording, like the live app

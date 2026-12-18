@@ -105,9 +105,8 @@ def main(split, name):
     # same score floor as the live API (D-26)
     s = score(labels, preds, geocode=lambda t: (lambda g: g and g[:2])(geocode(places, t, min_score=0.85)))
     print(f"{split} / {name}: {len(labels)} notes")
-    for k, (right, total) in s.items():
-        if k != "flags_tp_fp_fn":
-            print(f"  {k:14} {right}/{total}" + (f"  {right / total:.0%}" if total else ""))
+    for k, (right, total) in ((k, v) for k, v in s.items() if k != "flags_tp_fp_fn"):
+        print(f"  {k:14} {right}/{total}" + (f"  {right / total:.0%}" if total else ""))
     tp, fp, fn = s["flags_tp_fp_fn"]
     print(f"  flags          precision {tp}/{tp + fp}  recall {tp}/{tp + fn}")
 
