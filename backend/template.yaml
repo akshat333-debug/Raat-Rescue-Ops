@@ -69,6 +69,10 @@ Resources:
       DefaultRouteSettings:  # public report routes start paid AI calls; cap the rate so spam cannot drain the budget
         ThrottlingRateLimit: 5
         ThrottlingBurstLimit: 10
+      RouteSettings:  # each call to these runs Bedrock (and Transcribe for reports); demo logins are public (D-43)
+        "POST /agent": {ThrottlingRateLimit: 0.2, ThrottlingBurstLimit: 3}
+        "POST /reports": {ThrottlingRateLimit: 0.1, ThrottlingBurstLimit: 2}
+        "POST /cases": {ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5}
       Auth:
         DefaultAuthorizer: Staff
         Authorizers:

@@ -67,6 +67,8 @@ npm run dev
 All demo cases are staged by the team. No real homeless people's photos or data are used. Raw DUSIB HTML is not committed because it lists staff phone numbers.
 
 ## Staff logins (Cognito)
+To fill the board with labelled staged cases: `python3 backend/seed_demo.py <ApiUrl>`.
+
 Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backend/demo-logins.sh` sets one shared password on the first three (typed hidden, never on the command line) and fills it into the table above. After judging, run it again with a new password and answer `n` to publishing, which locks judges out.
 `web/.env.local` needs `VITE_COGNITO_CLIENT_ID` (the `UserPoolClientId` output).
 
@@ -76,6 +78,8 @@ Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backen
 - **Caretakers:** a caretaker picks their shelter on the phone to filter the list, but the API lets any caretaker confirm any case.
 - **Spotter reports are public** (no login, by design: anyone can report). The API is throttled (5 requests/s); there is no other abuse filter, and the coordinator cancels false reports.
 - **Shelter beds** come from DUSIB's daily public report, so spare-bed counts can be a day old. The date is shown next to every count.
+- **Landmarks can resolve to the wrong place.** "Jama Masjid" alone matched a different mosque about 10 km away; "Jama Masjid, Chandni Chowk" matched correctly. The matched place is shown to the spotter after sending and on the van's card, so a person can catch it; GPS avoids it.
+- **Paid AI routes are rate-limited** for the public demo logins: assistant 1 call per 5 s, morning report 1 per 10 s, new reports 1 per second.
 - **Morning report** is shown in the app only; email (SES) is not built.
 - **Intake accuracy:** being measured on 40 scripted notes recorded in the team's own voices (`eval/`). Until that number is in, we claim only that the pipeline works end to end.
 

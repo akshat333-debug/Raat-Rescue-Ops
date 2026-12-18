@@ -33,8 +33,11 @@ function useCases() {
   }, [])
   useEffect(() => {
     reload()
-    const t = setInterval(reload, 5000) // shortcut: 5 s polling until live updates (tasklist Day 3)
-    return () => clearInterval(t)
+    // shortcut: 5 s polling until live updates (tasklist Day 3); skipped while the tab is hidden, refreshed on return
+    const tick = () => document.hidden || reload()
+    const t = setInterval(tick, 5000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [reload])
   return { cases, error, setError, reload }
 }
