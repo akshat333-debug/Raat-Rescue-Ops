@@ -2,6 +2,8 @@
 
 **Last updated:** Dec 18, 2026, ~22:30 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
+**Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
+
 **Current focus:** Day 3 built; demo script, architecture doc and judges README written (D-35). Team: set passwords and run `docs/demo-script.md`; record and label voice notes so DEV/TEST can be scored. Intake accuracy measured on held-out real voice notes (D-49).
 
 ## How to continue (read this first)
