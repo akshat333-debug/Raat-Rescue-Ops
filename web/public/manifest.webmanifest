@@ -1,0 +1,13 @@
+{
+  "name": "Raat Rescue Ops",
+  "short_name": "Raat Rescue",
+  "description": "Report someone out in the cold in Delhi; vans and shelters take it from there.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e1626",
+  "theme_color": "#0e1626",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
