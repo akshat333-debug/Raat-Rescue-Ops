@@ -132,6 +132,12 @@ const ago = (iso) => {
 function VoiceNote({ blob, setBlob }) {
   const rec = useRef(null)
   const [recording, setRecording] = useState(false)
+  const [secs, setSecs] = useState(0)
+  useEffect(() => {
+    if (!recording) return
+    const t = setInterval(() => setSecs((x) => x + 1), 1000)
+    return () => clearInterval(t)
+  }, [recording])
   const src = useMemo(() => blob && URL.createObjectURL(blob), [blob])
   useEffect(() => () => src && URL.revokeObjectURL(src), [src])
   async function start() {
@@ -144,6 +150,7 @@ function VoiceNote({ blob, setBlob }) {
       setBlob(new Blob(parts, { type: r.mimeType }))
     }
     r.start()
+    setSecs(0)
     rec.current = r
     setRecording(true)
   }
@@ -156,12 +163,42 @@ function VoiceNote({ blob, setBlob }) {
     <>
       <button type="button" className={recording ? 'tool live' : 'tool'} onClick={recording ? stop : start}
         aria-pressed={recording}>
-        {recording ? 'Stop recording' : blob ? 'Record again' : 'Speak instead'}
+        {recording ? <><span className="rec" aria-hidden="true" />Stop {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</>
+          : blob ? 'Record again' : 'Speak instead'}
       </button>
       {src && !recording && <audio controls src={src} className="clip" />}
     </>
   )
 }
+
+// tonight in Delhi, from the same public sources the backend uses: Open-Meteo (12 h minimum, like enrich)
+// and the latest DUSIB bed count per shelter
+const METEO = 'https://api.open-meteo.com/v1/forecast?latitude=28.630&longitude=77.210&hourly=temperature_2m&timezone=Asia%2FKolkata&forecast_hours=12'
+
+function Tonight() {
+  const [t, setT] = useState(null)
+  useEffect(() => {
+    Promise.all([
+      fetch(METEO).then((r) => r.json()).then((j) => Math.min(...j.hourly.temperature_2m.filter((x) => x != null))).catch(() => null),
+      api('/shelters').catch(() => []),
+    ]).then(([min, shelters]) => {
+      const counted = shelters.filter((s) => s.spare_beds != null)
+      const latest = counted.reduce((m, s) => (s.night_date > m ? s.night_date : m), '')
+      const night = counted.filter((s) => s.night_date === latest)
+      setT({ min, beds: night.reduce((n, s) => n + Math.max(0, s.spare_beds), 0), shelters: night.length, latest })
+    })
+  }, [])
+  if (!t) return <p className="tonight muted" aria-busy="true">Checking tonight in Delhi…</p>
+  return (
+    <dl className="tonight">
+      {Number.isFinite(t.min) && <div className={t.min < 10 ? 'cold' : ''}><dt>Low tonight</dt><dd>{Math.round(t.min)}°C</dd></div>}
+      {t.shelters > 0 && <div className="beds"><dt>Empty beds</dt><dd>{t.beds.toLocaleString('en-IN')}</dd></div>}
+      {t.shelters > 0 && <p className="hint">In {t.shelters} Delhi night shelters, DUSIB count of {t.latest}. Forecast: Open-Meteo.</p>}
+    </dl>
+  )
+}
+
+const QUICK = ['elderly', 'child', 'woman', 'shivering', 'no blanket', 'sick', 'injured']
 
 function Spotter() {
   const [text, setText] = useState('')
@@ -220,10 +257,21 @@ function Spotter() {
   return (
     <form onSubmit={submit} className="spotter">
       <h2 className="lead">Someone out in the cold tonight?</h2>
+      <Tonight />
       <p className="alert">Injured or unconscious? Call <a href="tel:112">112</a> first.</p>
       <label htmlFor="desc">Who needs help</label>
       <textarea id="desc" value={text} onChange={(e) => setText(e.target.value)} rows={3}
         placeholder="Budhe baba, kaanp rahe hain, kambal nahi hai" maxLength={1000} />
+      <div className="quick" role="group" aria-label="Tap to add">
+        {QUICK.map((w) => {
+          const on = text.toLowerCase().split(/,\s*/).includes(w)
+          return (
+            <button type="button" key={w} aria-pressed={on} onClick={() => setText((t) => on
+              ? t.split(/,\s*/).filter((x) => x.toLowerCase() !== w).join(', ')
+              : [t.trim(), w].filter(Boolean).join(', '))}>{w}</button>
+          )
+        })}
+      </div>
       <div className="tools">
         <VoiceNote blob={voice} setBlob={setVoice} />
         <label className="tool">
@@ -310,9 +358,9 @@ function History({ caseId }) {
   )
 }
 
-function CaseCard({ c, actions }) {
+function CaseCard({ c, actions, onFocus }) {
   return (
-    <li className={`case ${c.priority || 'new'}`}>
+    <li className={`case ${c.priority || 'new'}`} id={`case-${c.case_id}`}>
       {c.call_112 && <p role="alert" className="alert">Medical: call <a href="tel:112">112</a> / 102 now</p>}
       <header>
         <strong className="prio">{c.priority || 'new'}</strong>
@@ -326,7 +374,7 @@ function CaseCard({ c, actions }) {
       {SIDE_NOTE[c.state] && <p className="side">{SIDE_NOTE[c.state]}</p>}
       {c.destination && (
         <div className="dest">
-          <p>Take to <strong>{c.destination.name}</strong></p>
+          <p>Going to <strong>{c.destination.name}</strong></p>
           <p className="muted">
             {c.destination.road_minutes} min by road, {c.destination.spare_beds ?? 'unknown'} spare beds
             {c.destination.night_date && ` (count of ${c.destination.night_date})`}
@@ -342,17 +390,23 @@ function CaseCard({ c, actions }) {
         <p className="muted">Maybe the same people as {c.duplicate_of.map(short).join(', ')}</p>
       )}
       <div className="actions">{actions(c)}</div>
-      <History caseId={c.case_id} />
+      <div className="links">
+        <History caseId={c.case_id} />
+        {onFocus && <button className="link" onClick={() => onFocus(c)}>Show on map</button>}
+      </div>
     </li>
   )
 }
 
-function CaseList({ cases, actions, empty }) {
-  if (!cases.length) return <p className="empty">{empty}</p>
+function CaseList({ cases, actions, empty, onFocus, title }) {
+  if (!cases.length) return empty ? <p className="empty">{empty}</p> : null
   return (
-    <ul className="cases">
-      {[...cases].sort(byPriority).map((c) => <CaseCard key={c.case_id} c={c} actions={actions} />)}
-    </ul>
+    <>
+      {title && <h2 className="section">{title} <span className="count">{cases.length}</span></h2>}
+      <ul className="cases">
+        {[...cases].sort(byPriority).map((c) => <CaseCard key={c.case_id} c={c} actions={actions} onFocus={onFocus} />)}
+      </ul>
+    </>
   )
 }
 
@@ -510,6 +564,8 @@ function Board({ role, user }) {
   const act = (path, body) => api(path, { method: 'POST', body })
     .then(reload, (e) => setError(e.message))
   const [route, setRoute] = useState(null)
+  const [focus, setFocus] = useState(null)
+  const showOnMap = (c) => { setFocus({ ...c, at: Date.now() }); document.querySelector('.map')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
   const [mine, setMine] = useState(() => localStorage.getItem('rro-shelter') || '')
   const pickShelter = (id) => { localStorage.setItem('rro-shelter', id); setMine(id) }
   const incoming = cases.filter((c) => c.destination?.shelter_id === mine)
@@ -584,14 +640,29 @@ function Board({ role, user }) {
       {role === 'caretaker' && mine && (
         <p className="bar">
           <span><strong>{incoming.length}</strong> incoming</span>
-          {incoming.length > 0 && <span className="muted">closest {Math.min(...incoming.map((c) => c.destination.road_minutes))} min away</span>}
+          {incoming.length > 0 && <span className="muted">nearest pickup {Math.min(...incoming.map((c) => c.destination.road_minutes))} min by road</span>}
         </p>
       )}
       <Toasts items={toasts} />
       {error && <p role="alert" className="error">{error}</p>}
       {role === 'coordinator' && <><Stats cases={cases} /><Assistant act={act} /><MorningReport /></>}
-      {['crew', 'coordinator'].includes(role) && <CaseMap cases={cases} />}
-      <CaseList cases={shown} actions={actions} empty={empty} />
+      {role === 'crew' ? (() => {
+        const mineNow = cases.filter((c) => c.crew_id === crew && !['reported', 'triaged'].includes(c.state))
+        const waiting = cases.filter((c) => ['reported', 'triaged'].includes(c.state))
+        return (
+          <>
+            <CaseList cases={mineNow} actions={actions} onFocus={showOnMap} title="Your cases" />
+            <CaseMap cases={cases} focus={focus} />
+            <CaseList cases={waiting} actions={actions} onFocus={showOnMap} title="Waiting for a van"
+              empty={mineNow.length ? null : empty} />
+          </>
+        )
+      })() : (
+        <>
+          {role === 'coordinator' && <CaseMap cases={cases} focus={focus} />}
+          <CaseList cases={shown} actions={actions} empty={empty} onFocus={role === 'coordinator' ? showOnMap : null} />
+        </>
+      )}
     </>
   )
 }

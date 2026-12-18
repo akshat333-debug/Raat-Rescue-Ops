@@ -12,12 +12,12 @@ Every case here is **staged by the team** and the app footer says so (D-19). Use
 - Optional: check tonight's forecast minimum. Below 10°C the refusal re-check runs for real (scene C); above it the refusal stays `refused`, and that is also correct.
 
 ## Scene A: report to delivered (main loop)
-1. **Spotter**: take a photo, record a Hindi voice note, e.g. "Nizamuddin station gate 1 ke paas ek budhi aurat hai, bukhaar hai, kaanp rahi hai". Type the landmark "Nizamuddin station" (or allow GPS inside Delhi). **Send report**.
+1. **Spotter**: point at the top strip: tonight's low from Open-Meteo and the empty beds in Delhi shelters from the latest DUSIB count (both real, fetched live). Tap the quick details (elderly, shivering, no blanket) or take a photo, record a Hindi voice note, e.g. "Nizamuddin station gate 1 ke paas ek budhi aurat hai, bukhaar hai, kaanp rahi hai". Type the landmark "Nizamuddin station" (or allow GPS inside Delhi). **Send report**.
    - With a typed landmark, expect "Which one? Tap it to send" with matches and their areas. Tap "Nizamuddin Station, Nizamuddin".
    - Expect: a live tracker with the same progress rail as the staff cards: "Van teams can see it now. Waiting for a van." Keep this phone open: it updates by itself as the van takes the case, picks the person up and the shelter confirms ("Safe inside <shelter> tonight"). It shows the state and shelter name only, never the person's details.
 2. **Coordinator**: the stats strip at the top (open, urgent, waiting for a van, in a van, longest wait) and a "New report" notice at the bottom. Within about 30 s the case shows as **triaged, urgent**, with elderly, female and sick, the **Call 112 / 102** banner, tonight's minimum temperature, and the transcript. It appears amber on the map, and its progress line shows **Reported**.
 3. **Crew (`van-7`)**: the case is at the top of the queue. **Take this case**.
-   - Expect: "Take to <Women or Families shelter>", "N min by road, X spare beds (count of <date>)", "Backup: …". Road minutes come from Amazon Location.
+   - Expect: the case moves under **Your cases**, "Going to <Women or Families shelter>", "N min by road, X spare beds (count of <date>)", "Backup: …". Road minutes come from Amazon Location.
    - Press **Hear in Hindi**: Polly (Kajal) reads the instruction.
    - Press **Plan my route** (useful with 2+ claimed cases).
 4. **Crew**: **On the way**, then **Picked up**. The progress line moves with each tap.

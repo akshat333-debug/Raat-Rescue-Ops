@@ -22,6 +22,7 @@
 - [x] Docs rewritten for Rescue Ops: `project.md`, `decisions.md`, this file, `CLAUDE.md`, `README.md`
 
 - [x] Live staff loop re-run; assistant suggests vans; public live tracker for reporters; stats, notices, map motion (D-46)
+- [x] UI polish: tonight strip, tap-to-add details, van sections, show on map; English words in the extractor (D-47)
 
 ## In progress
 - [ ] Nothing in progress. Start at the first item under Next.

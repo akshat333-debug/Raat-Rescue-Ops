@@ -29,7 +29,7 @@ const lines = (cases) => ({
 })
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export default function CaseMap({ cases }) {
+export default function CaseMap({ cases, focus }) {
   const box = useRef(null)
   const map = useRef(null)
   const [ready, setReady] = useState(false)
@@ -93,6 +93,15 @@ export default function CaseMap({ cases }) {
     })))
     map.current.getSource('routes').setData(lines(cases))
   }, [ready, cases])
+
+  // a case card's "Show on map": fly there and name it
+  useEffect(() => {
+    if (!ready || !focus) return
+    map.current.flyTo({ center: [focus.lon, focus.lat], zoom: 14.5, duration: still ? 0 : 1600, essential: true })
+    const pop = new maplibregl.Popup({ closeButton: false }).setLngLat([focus.lon, focus.lat])
+      .setText(`${focus.priority === 'urgent' ? 'Urgent' : focus.priority === 'high' ? 'High' : 'Case'} ${'#' + focus.case_id.slice(0, 6)}: ${focus.landmark_match || focus.text || 'voice note'}`.slice(0, 90)).addTo(map.current)
+    return () => pop.remove()
+  }, [ready, focus])
 
   if (!KEY) return <p className="hint">Map off: set VITE_MAP_KEY in web/.env.local.</p>
   return (

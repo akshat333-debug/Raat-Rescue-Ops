@@ -25,7 +25,10 @@ Fill the fields from what the report says. Do not guess: leave a field null (or 
 does not say it. "budhe/buzurg/dada/amma" means elderly; "baccha/bachi" means child; "behosh, khoon, chot"
 mean injured; "bimar, bukhar, khaans" mean sick; "nashe mein, sharabi" means intoxicated.
 Speech transcripts usually arrive in Devanagari: the same words apply (बुज़ुर्ग/बूढ़े = elderly, बच्चा/बच्ची = child,
-बेहोश/खून/चोट = injured, बीमार/बुखार/खाँसी = sick, नशे में/शराबी = intoxicated)."""
+बेहोश/खून/चोट = injured, बीमार/बुखार/खाँसी = sick, नशे में/शराबी = intoxicated).
+English words count the same: "elderly/old man/old woman" = elderly, "child/kid/baby" = child, "sick/fever/cough" = sick,
+"injured/bleeding/unconscious" = injured, "drunk" = intoxicated, "woman" = female, "man" = male.
+An elderly flag also means age_group elderly (unless a child is there); a child flag means age_group child."""
 
 
 def make_model():
