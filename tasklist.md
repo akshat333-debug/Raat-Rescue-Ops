@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 18, 2026, ~22:30 IST by Akshat's Claude session.
+**Last updated:** Dec 19, 2026, ~01:00 IST by Akshat's Claude session. Live browser run of all 5 demo scenes passed (D-50).
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
 

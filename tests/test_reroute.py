@@ -61,7 +61,7 @@ class RerouteTest(unittest.TestCase):
         c = self.app.S.get_case(self.cid)
         self.assertEqual(c["state"], "rerouted")
         self.assertEqual((c["destination"]["name"], c["backup"]["name"]), ("Middle", "Far"))
-        self.assertEqual(c["denied_shelters"], [{"shelter_id": "001", "reason": "full"}])
+        self.assertEqual(c["denied_shelters"], [{"shelter_id": "001", "name": "Near", "reason": "full"}])
 
     def test_new_road_time_is_from_the_shelter_that_said_no(self):
         # the van is now at Near (lon 77.21), not at the pickup spot (77.20): Middle (77.23) is 3 min away, not 4

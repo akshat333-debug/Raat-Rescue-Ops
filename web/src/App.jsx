@@ -90,12 +90,13 @@ const TRACK_TEXT = {
 function Track({ id, onDone }) {
   const [t, setT] = useState(null)
   useEffect(() => {
-    const get = () => document.hidden || api(`/track/${id}`).then(setT, () => {})
+    const get = () => document.hidden || api(`/track/${id}`).then(setT, () => setT((x) => x || { state: 'reported' }))
     get()
     const i = setInterval(get, 5000)
     return () => clearInterval(i)
   }, [id])
   const state = t?.state || 'reported'
+  if (!t) return <section className="sent" role="status"><h2>Report <span className="muted">{short(id)}</span></h2><p className="hint">Checking where it is…</p></section>
   return (
     <section className={`sent ${state}`} role="status">
       <h2>{state === 'delivered' ? 'Safe tonight' : 'Reported'} <span className="muted">{short(id)}</span></h2>
@@ -379,19 +380,19 @@ function CaseCard({ c, actions, onFocus }) {
       {c.state !== 'reported' && <Who c={c} />}
       <Rail key={c.state} state={c.state} />
       {SIDE_NOTE[c.state] && <p className="side">{SIDE_NOTE[c.state]}</p>}
-      {c.state === 'refused' && c.recheck_note && <p className="muted">{c.recheck_note}</p>}
-      {c.destination && (
+      {['refused', 'recheck_scheduled'].includes(c.state) && c.recheck_note && <p className="muted">{c.recheck_note}{c.blanket_given ? '. Blanket given.' : ''}</p>}
+      {c.destination && !['refused', 'recheck_scheduled'].includes(c.state) && (
         <div className="dest">
           <p>Going to <strong>{c.destination.name}</strong> <span className="muted">DUSIB no. {c.destination.shelter_id}</span></p>
           <p className="muted">
-            {Math.round(c.destination.road_minutes)} min by road, {c.destination.spare_beds ?? 'unknown'} spare beds
+            {mins(c.destination.road_minutes)} by road, {c.destination.spare_beds ?? 'unknown'} spare beds
             {c.destination.night_date && ` (count of ${c.destination.night_date})`}
           </p>
-          {c.backup && <p className="muted">Backup: {c.backup.name} (no. {c.backup.shelter_id}), {Math.round(c.backup.road_minutes)} min</p>}
+          {c.backup && <p className="muted">Backup: {c.backup.name} (no. {c.backup.shelter_id}), {mins(c.backup.road_minutes)}</p>}
         </div>
       )}
       {c.denied_shelters?.length > 0 && (
-        <p className="muted">Said no so far: {c.denied_shelters.map((d) => d.reason).join(', ')}</p>
+        <p className="muted">Said no so far: {c.denied_shelters.map((d) => d.name ? `${d.name} (${d.reason})` : d.reason).join(', ')}</p>
       )}
       {c.photo_url && <img src={c.photo_url} alt="Photo from the spotter" className="thumb" />}
       {c.duplicate_of?.length > 0 && (
@@ -438,6 +439,8 @@ function WithReason({ label, reasons, blanket, onSend }) {
     </fieldset>
   )
 }
+
+const mins = (m) => (m < 1 ? 'under 1 min' : `${Math.round(m)} min`)
 
 function Hear({ caseId, onError }) {
   const [busy, setBusy] = useState(false)
@@ -652,7 +655,7 @@ function Board({ role, user }) {
       )
     return null
   }
-  const empty = !loaded ? 'Loading cases…' : role === 'caretaker' && mine ? 'Nobody is heading to your shelter right now.'
+  const empty = !loaded ? 'Loading cases…' : role === 'caretaker' && mine ? `Nobody is heading to ${isCoord ? 'this' : 'your'} shelter right now.`
     : role === 'crew' ? 'No open cases. New reports appear here within seconds.' : 'No open cases right now.'
   return (
     <>
@@ -704,8 +707,9 @@ function Board({ role, user }) {
 }
 
 export default function App() {
-  const [role, setRole] = useState('spotter')
   const [user, setUser] = useState(currentUser)
+  // staff land on their own screen; the public lands on Report
+  const [role, setRole] = useState(() => ['coordinator', 'crew', 'caretaker'].find((g) => user?.groups.includes(g)) || 'spotter')
   // the API enforces roles; this only hides screens a login cannot use
   const mayUse = (r) => r === 'spotter' || user?.groups.includes(r) || user?.groups.includes('coordinator')
   return (

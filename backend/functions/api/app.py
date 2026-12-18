@@ -223,7 +223,8 @@ def _reroute(cid, reason):
     If none is left the case stays denied_at_shelter for the coordinator."""
     case = S.get_case(cid)
     dest = case.get("destination")
-    denied = case.get("denied_shelters", []) + ([{"shelter_id": dest["shelter_id"], "reason": reason}] if dest else [])
+    denied = case.get("denied_shelters", []) + ([{"shelter_id": dest["shelter_id"], "name": dest.get("name"), "reason": reason}]
+                                               if dest else [])
     try:
         # the van is at the shelter that said no, so road times start there
         nxt = _pick({**case, "denied_shelters": denied}, start=dest and (dest["lat"], dest["lon"]))
