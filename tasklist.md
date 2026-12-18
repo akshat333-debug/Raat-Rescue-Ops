@@ -89,4 +89,4 @@
 ## Team admin
 - [ ] Each member: AWS Builder Center student verification
 - [ ] Claim the $100 credits form if needed (team code YT8QGW)
-- [ ] Open decisions: D-13 (email NGO, needs approval), D-14 (model pick)
+- [ ] Open decision: D-14 (model pick). D-13 (NGO outreach) skipped
