@@ -372,6 +372,7 @@ function CaseCard({ c, actions, onFocus }) {
       {c.state !== 'reported' && <Who c={c} />}
       <Rail key={c.state} state={c.state} />
       {SIDE_NOTE[c.state] && <p className="side">{SIDE_NOTE[c.state]}</p>}
+      {c.state === 'refused' && c.recheck_note && <p className="muted">{c.recheck_note}</p>}
       {c.destination && (
         <div className="dest">
           <p>Going to <strong>{c.destination.name}</strong></p>
@@ -543,17 +544,33 @@ function Login({ onUser, role }) {
   )
 }
 
-// caretaker picks their shelter once (kept on this phone); the list then shows only people heading there
-function MyShelter({ value, onChange }) {
+// a caretaker works for the one shelter the control room assigned them to (checked by the API too);
+// the control room picks any shelter here to see its incoming list, and can assign a caretaker to it
+function MyShelter({ value, onChange, assign }) {
   const [shelters, setShelters] = useState([])
+  const [who, setWho] = useState('caretaker-1')
+  const [msg, setMsg] = useState('')
   useEffect(() => { api('/shelters').then((l) => setShelters(l.sort((a, b) => a.name.localeCompare(b.name))), () => {}) }, [])
+  const name = shelters.find((s) => s.shelter_id === value)?.name
+  if (!assign)
+    return <p className="bar">{value ? <span>My shelter: <strong>{name || value}</strong></span>
+      : <span>No shelter assigned to you yet. Ask the control room to assign one.</span>}</p>
+  const send = () => api(`/staff/${encodeURIComponent(who)}/shelter`, { method: 'POST', body: { shelter_id: value } })
+    .then(() => setMsg(`${who} now works for ${name}`), (e) => setMsg(e.message))
   return (
     <>
-      <label htmlFor="myshelter">My shelter</label>
+      <label htmlFor="myshelter">Shelter</label>
       <select id="myshelter" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">All shelters</option>
         {shelters.map((s) => <option key={s.shelter_id} value={s.shelter_id}>{s.name} ({s.shelter_id})</option>)}
       </select>
+      {value && (
+        <p className="bar">
+          <input aria-label="Caretaker username" value={who} onChange={(e) => setWho(e.target.value)} />
+          <button onClick={send} disabled={!who}>Assign caretaker here</button>
+          <span role="status" className="muted">{msg}</span>
+        </p>
+      )}
     </>
   )
 }
@@ -566,10 +583,14 @@ function Board({ role, user }) {
   const [route, setRoute] = useState(null)
   const [focus, setFocus] = useState(null)
   const showOnMap = (c) => { setFocus({ ...c, at: Date.now() }); document.querySelector('.map')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
-  const [mine, setMine] = useState(() => localStorage.getItem('rro-shelter') || '')
+  const isCoord = user.groups.includes('coordinator')
+  const [mine, setMine] = useState(() => (isCoord && localStorage.getItem('rro-shelter')) || '')
   const pickShelter = (id) => { localStorage.setItem('rro-shelter', id); setMine(id) }
+  useEffect(() => {
+    if (role === 'caretaker' && !isCoord) api('/me').then((m) => setMine(m.shelter_id || ''), (e) => setError(e.message))
+  }, [role, isCoord, setError])
   const incoming = cases.filter((c) => c.destination?.shelter_id === mine)
-  const shown = role === 'caretaker' && mine ? incoming : cases
+  const shown = role === 'caretaker' && (mine || !isCoord) ? incoming : cases
   // claim, then let the rules pick a shelter and a backup on real road times
   const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: crew } }) // API ignores it for crews
     .then(() => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} }))
@@ -636,7 +657,7 @@ function Board({ role, user }) {
       {role === 'crew' && route?.left_for_another_van.length > 0 && (
         <p className="side">Over 6 seats, leave for another van: {route.left_for_another_van.map(short).join(', ')}</p>
       )}
-      {role === 'caretaker' && <MyShelter value={mine} onChange={pickShelter} />}
+      {role === 'caretaker' && <MyShelter value={mine} onChange={pickShelter} assign={isCoord} />}
       {role === 'caretaker' && mine && (
         <p className="bar">
           <span><strong>{incoming.length}</strong> incoming</span>

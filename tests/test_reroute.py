@@ -46,7 +46,9 @@ class RerouteTest(unittest.TestCase):
     def tearDown(self):
         del sys.path[:2]
 
-    def deny(self, reason="full"):
+    def deny(self, reason="full"):  # sent by the caretaker of the shelter the case is heading to
+        sid = self.app.S.get_case(self.cid)["destination"]["shelter_id"]
+        self.app.S3.put_object(Bucket="rro-data", Key="staff/care-1.json", Body=json.dumps({"shelter_id": sid}).encode())
         return self.app.handler(ev("POST /cases/{id}/transition", "care-1", "[caretaker]", self.cid,
                                    {"to": "denied_at_shelter", "reason": reason}), None)
 

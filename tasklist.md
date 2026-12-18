@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 18, 2026, ~13:45 IST by Akshat's Claude session.
+**Last updated:** Dec 18, 2026, ~16:30 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Current focus:** Day 3 built; demo script, architecture doc and judges README written (D-35). Team: set passwords and run `docs/demo-script.md`; record and label voice notes so DEV/TEST can be scored. Biggest open gap: no intake accuracy number yet.
 
@@ -17,6 +17,7 @@
 - [x] Idea work and data checks (D-01 to D-15, now superseded where marked)
 - [x] DUSIB pipeline: `pipeline/scrape.py` (382 shelters, 30-night history; parser cross-checked on 1,366 nights), `pipeline/geocheck.py` (swap fix; 199 shelters geocoded with Amazon Location)
 - [x] Evidence analysis: `pipeline/analyze_overflow.py` (beds are not the bottleneck, D-15)
+- [x] Public-demo guards (D-48): daily spend caps, demo board top-up, caretakers bound to a shelter, mild-night refusal note, README differentiation
 - [x] Switched to Raat Rescue Ops (D-16); stack chosen (D-17); safety, ethics and eval rules (D-18 to D-22)
 - [x] AWS access check for every planned service (list calls OK; SES in sandbox)
 - [x] Docs rewritten for Rescue Ops: `project.md`, `decisions.md`, this file, `CLAUDE.md`, `README.md`

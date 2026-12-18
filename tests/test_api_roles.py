@@ -57,6 +57,8 @@ class RolesTest(unittest.TestCase):
         for to in ("en_route", "picked_up"):
             self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": to})
         self.assertEqual(self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": "delivered"}), 403)
+        self.app.S.enrich(self.cid, {"destination": {"shelter_id": "042", "name": "X"}}, actor="rules")
+        self.app.S3.put_object(Bucket="rro-data", Key="staff/care-1.json", Body=b'{"shelter_id": "042"}')
         self.assertEqual(self.call("POST /cases/{id}/transition", "care-1", "[caretaker]", self.cid, {"to": "delivered"}), 200)
 
     def test_coordinator_can_cancel(self):

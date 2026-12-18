@@ -5,6 +5,8 @@ import os
 import sys
 import unittest
 
+import boto3
+
 from moto import mock_aws
 
 sys.path.insert(0, "backend")
@@ -45,6 +47,7 @@ class PlacesTest(unittest.TestCase):
 class ReportWithPickedPlaceTest(unittest.TestCase):
     def setUp(self):
         os.environ.update(DATA_BUCKET="rro-data", AWS_DEFAULT_REGION="ap-southeast-2", ENRICH_FUNCTION="x")
+        boto3.client("s3").create_bucket(Bucket="rro-data", CreateBucketConfiguration={"LocationConstraint": "ap-southeast-2"})
         sys.path[:0] = ["backend", "backend/functions/api"]
         sys.modules.pop("app", None)
         self.app = importlib.import_module("app")

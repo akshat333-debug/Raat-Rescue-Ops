@@ -21,7 +21,7 @@ Every case here is **staged by the team** and the app footer says so (D-19). Use
    - Press **Hear in Hindi**: Polly (Kajal) reads the instruction.
    - Press **Plan my route** (useful with 2+ claimed cases).
 4. **Crew**: **On the way**, then **Picked up**. The progress line moves with each tap.
-5. **Caretaker** (*Shelter* tab): pick **My shelter** to see only people heading there ("1 incoming, closest N min away"). Before confirming, tap **History** on the card: reported, triaged, claimed, en route, picked up, each with who and when. **Confirm arrival**.
+5. **Caretaker** (*Shelter* tab): first, as `coordinator-1` on the *Shelter* tab, pick the shelter the case is going to and tap **Assign caretaker here** for `caretaker-1` (a caretaker can only act for their assigned shelter; the API refuses anything else). Signed in as `caretaker-1`, the screen shows only people heading there ("1 incoming, closest N min away"). Before confirming, tap **History** on the card: reported, triaged, claimed, en route, picked up, each with who and when. **Confirm arrival**.
    - Expect: the case leaves the open board.
 
 ## Scene B: shelter can't take, automatic re-route
@@ -35,7 +35,7 @@ Every case here is **staged by the team** and the app footer says so (D-19). Use
 1. Spotter: new report. Crew: **Take this case**, then **Refused to come**: reason (e.g. "afraid of theft"), tick **Blanket given**, **Save**.
 2. Expect, depending on tonight's forecast minimum:
    - **Below 10°C (or unknown):** the card says "Refused on a cold night: back in the queue 2 h after"; **History** shows "re-check at HH:MM IST". Two hours later EventBridge Scheduler runs the re-check Lambda and the case returns to the queue as `triaged`.
-   - **10°C or above:** "Refused to come", blanket logged. Coordinator can **Close case**.
+   - **10°C or above:** "Refused to come", blanket logged, and the card says why no re-check was set ("No re-check: tonight's low 11.4°C is not below 10°C"). Coordinator can **Close case**.
 3. For the video, do not wait 2 hours: show the scheduled time on screen, then the case back in the queue on a run where it already fired. Say which is which.
 
 ## Scene D: duplicate and coordinator assistant

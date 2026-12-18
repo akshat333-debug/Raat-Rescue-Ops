@@ -14,6 +14,8 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 ## For judges
 - **Live app:** https://main.dfj1qn8mebo0c.amplifyapp.com (spotter screen is open to anyone; staff screens need a login)
 - **The problem:** Delhi's own shelter data (our analysis of DUSIB's nightly reports, 382 shelters) shows about 10,000 empty beds a night, while 204 unidentified bodies were found on Delhi's streets between 1 Dec 2025 and 6 Jan 2026. The beds exist; the night rescue operation (15 vans for the city) is what fails. Sources: [`project.md`](project.md) §3.
+- **Why not just DUSIB's app or helpline?** Reporting already exists: DUSIB's Rain Basera app and the 14461 helpline feed its 24x7 control room ([delhishelterboard.in](https://delhishelterboard.in/)). We found no public tool for what comes after a report: which of the 15 vans takes it, which shelter is suitable and has a bed on real road times, what happens when that shelter says no, whether the person actually got inside, and when to go back to someone who refused. That is what this does. It would sit behind those channels, not replace them.
+- **The 10,000 empty beds figure** is our sum of DUSIB's own published nightly occupancy reports (382 shelters), not a figure DUSIB states. Anyone can re-run it: `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Public capacity figures disagree (DUSIB's site says about 7,092 places in 197 permanent shelters; officials have also said 18,000), so we use only the nightly counts.
 - **What it does:** a spotter reports a person in the cold (photo, Hindi voice note, GPS or landmark). The system triages it, a van claims it and gets a suitable shelter with real road times, the caretaker confirms arrival or says "can't take" and the case is re-routed, a refusal on a night colder than 10°C schedules a re-check 2 hours later, and a coordinator assistant suggests actions that a human confirms. A morning report counts the night.
 - **AWS:** Lambda, API Gateway, Cognito, S3, Bedrock (via Strands Agents), Transcribe, Polly, Amazon Location, EventBridge Scheduler and cron, SAM. Diagram: [`docs/architecture.md`](docs/architecture.md).
 - **Safety:** the AI extracts fields and writes text. Priority, shelter choice, timers and every state change are plain code with an audit log. Medical cases show "Call 112 / 102"; we never replace emergency services.
@@ -26,7 +28,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
   | Shelter | `caretaker-1` | same |
   | Control room (sees every screen) | `coordinator-1` | same |
 
-  These are shared demo accounts on the live system, so you may see other judges' test cases. Every case is staged. A full walk-through is in [`docs/demo-script.md`](docs/demo-script.md).
+  These are shared demo accounts on the live system, so you may see other judges' test cases. Every case is staged. Two staged cases are always waiting for a van: every 30 minutes the system tops them up if judges took or closed them. A caretaker can only act for the shelter the control room assigned them to: to try the Shelter screen on your own report, sign in as `coordinator-1`, open *Shelter*, pick the shelter the case is going to, and tap *Assign caretaker here* for `caretaker-1`. To keep the demo inside its $20 budget, paid AI and map calls have a daily cap (200 public reports, 1,000 place lookups, 150 assistant questions); past it the API answers "limit used up" until midnight IST. A full walk-through is in [`docs/demo-script.md`](docs/demo-script.md).
 
 ## Docs
 - [`project.md`](project.md): problem, evidence, product, architecture, evaluation plan
@@ -39,7 +41,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 - `backend/`: AWS SAM app (`template.yaml`), Python Lambdas in `functions/`, shared logic in `shared/`.
 - `web/`: React + Vite app with the four role screens.
 - `eval/`: intake extraction evaluation on real recorded voice notes (see `eval/README.md`).
-- `tests/`: unit tests (73, standard library `unittest`).
+- `tests/`: unit tests (84, standard library `unittest` with `moto` for S3).
 - `docs/`: architecture, demo and video scripts.
 - `data/`: parsed DUSIB shelter CSVs (names, capacity, nightly counts only).
 
@@ -75,8 +77,8 @@ Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backen
 ## Known limits (honest list)
 - **Live updates:** screens refresh every 5 s (polling), not pushed (`web/src/App.jsx`). Fine for 15 vans; AppSync would replace it.
 - **Open list:** one S3 read per open case (`backend/shared/store.py`). Fine for a few hundred cases a night; an index object would be next.
-- **Caretakers:** a caretaker picks their shelter on the phone to filter the list, but the API lets any caretaker confirm any case.
-- **Spotter reports are public** (no login, by design: anyone can report). The API is throttled (5 requests/s); there is no other abuse filter, and the coordinator cancels false reports.
+- **Caretakers** are tied to one shelter by the control room; the API refuses a caretaker acting on a case going elsewhere. Assignments are kept in S3, not in Cognito.
+- **Spotter reports are public** (no login, by design: anyone can report). They are throttled and capped per day (see *Try it*); there is no other abuse filter, and the coordinator cancels false reports.
 - **Shelter beds** come from DUSIB's daily public report, so spare-bed counts can be a day old. The date is shown next to every count.
 - **Typed landmarks are picked, not guessed.** One name can match many places (five "Hanuman Mandir" in five areas; "Jama Masjid" once geocoded to a mosque 10 km away). The spotter now chooses from up to 5 Delhi matches, each shown with its area. Loose text still lists loosely matching places, so the choice relies on the spotter reading the areas.
 - **Paid AI routes are rate-limited** for the public demo logins: assistant 1 call per 5 s, morning report 1 per 10 s, new reports 1 per second, place lookups 2 per second.

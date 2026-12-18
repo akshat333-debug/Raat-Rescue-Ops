@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import boto3
 
-from shared import extract, ops, store
+from shared import extract, ops, quota, store
 
 BUCKET = os.environ["DATA_BUCKET"]
 S3 = boto3.client("s3")
@@ -123,8 +123,12 @@ def handler(event, context):
         q = body.get("question") if isinstance(body, dict) else None
         if not isinstance(q, str) or not q.strip():
             return _resp(400, {"error": "question required"})
+        if not quota.spend(S3, BUCKET, "agent"):
+            return _resp(429, {"error": "today's demo limit for the assistant is used up; try again tomorrow"})
         return _resp(200, ask(q))
     if route == "POST /reports":
+        if not quota.spend(S3, BUCKET, "morning_report"):
+            return _resp(429, {"error": "today's demo limit for reports is used up; the 06:00 report still runs"})
         return _resp(200, morning_report())
     if route == "GET /reports/latest":
         try:

@@ -10,6 +10,9 @@ POST /cases/{id}/destination     pick shelter + backup by rules on real road tim
 POST /crews/{crew}/route         {"lat", "lon", "seats"} -> pickup order for this van's claimed cases
 GET  /cases/{id}/audio           Hindi voice instruction for the crew (Polly Kajal), text built in code
 GET  /track/{id}                 public: the reporter follows their case (state + shelter name only)
+GET  /me                         who is signed in, and the shelter a caretaker is assigned to
+POST /staff/{user}/shelter       coordinator assigns a caretaker to a shelter {"shelter_id"}
+(scheduled, no route)            keep a few staged demo cases waiting on the board
 """
 import base64
 import json
@@ -21,7 +24,7 @@ import boto3
 
 from datetime import datetime, timedelta, timezone
 
-from shared import geo, ops, roads, rules, store
+from shared import demo, geo, ops, quota, roads, rules, store
 
 BUCKET = os.environ["DATA_BUCKET"]
 S3 = boto3.client("s3")
@@ -41,6 +44,8 @@ MAX_UPLOAD = 10 * 1024 * 1024
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 KEY_RE = re.compile(r"^uploads/(photo|audio)/[0-9a-f]{32}\.[a-z0-9]{3,4}$")
 MAX_TEXT = 1000
+USER_RE = re.compile(r"^[A-Za-z0-9_.@-]{1,64}$")
+DEMO_WAITING = 2  # staged cases kept waiting for a van (D-48)
 
 
 def _resp(code, body):
@@ -50,6 +55,23 @@ def _resp(code, body):
 
 class Forbidden(Exception):
     pass
+
+
+class OverQuota(Exception):
+    pass
+
+
+def _spend(name):
+    if not quota.spend(S3, BUCKET, name):
+        raise OverQuota(name)
+
+
+def _assigned(user):
+    """Shelter id a coordinator assigned this caretaker to, or None."""
+    try:
+        return json.loads(S3.get_object(Bucket=BUCKET, Key=f"staff/{user}.json")["Body"].read())["shelter_id"]
+    except S3.exceptions.NoSuchKey:
+        return None
 
 
 # Who may move a case to which state (plain code, D-30). Coordinators may do everything.
@@ -90,6 +112,10 @@ def _check_move(cid, to, user, groups):
         raise Forbidden(f"your role cannot move a case to {to}")
     if role == "crew":
         _own_case(cid, user, groups)
+    if role == "caretaker":  # only the caretaker of the shelter the person is heading to
+        mine, case = _assigned(user), S.get_case(cid)
+        if not mine or (case and (case.get("destination") or {}).get("shelter_id") != mine):
+            raise Forbidden("only the caretaker of the shelter this person is heading to can do that")
 
 
 def _report(body):
@@ -219,9 +245,11 @@ def _route(crew, body):
 def _after_refusal(cid, blanket):
     """Log the blanket; on a cold night schedule a one-time re-check that puts the case back in the queue (D-21, D-33).
     The schedule is made first: if the state change then fails, the re-check finds the case moved and does nothing."""
-    S.enrich(cid, {"blanket_given": bool(blanket)}, actor="rules")
-    case = S.get_case(cid)
-    when = rules.recheck_at(case.get("min_temp_c"), datetime.now(timezone.utc))
+    t = S.get_case(cid).get("min_temp_c")
+    when = rules.recheck_at(t, datetime.now(timezone.utc))
+    note = (f"Re-check at {when.astimezone(IST).strftime('%H:%M')} IST" if when else
+            f"No re-check: tonight's low {t:.1f}°C is not below {rules.RECHECK_BELOW_C}°C")
+    case = S.enrich(cid, {"blanket_given": bool(blanket), "recheck_note": note}, actor="rules")
     if when is None:
         return case
     SCHEDULER.create_schedule(
@@ -234,7 +262,23 @@ def _after_refusal(cid, blanket):
                         reason=f"re-check at {when.astimezone(IST).strftime('%H:%M')} IST")
 
 
+def _top_up():
+    """Scheduled: keep DEMO_WAITING staged cases waiting, so a judge always finds work even after others
+    took or closed them. Goes through the same report path as a spotter (real geocode and triage)."""
+    waiting = {c.get("text") for c in S.list_open() if c["state"] in store.CLAIMABLE}
+    missing = [(t, lm) for t, lm in demo.CASES if t not in waiting]
+    added = 0
+    for text, landmark in missing[:max(0, DEMO_WAITING - (len(demo.CASES) - len(missing)))]:
+        case = S.create_case(_report({"text": text, "landmark": landmark}), actor="demo-seed")
+        LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
+                      Payload=json.dumps({"case_id": case["case_id"]}).encode())
+        added += 1
+    return {"added": added}
+
+
 def handler(event, context):
+    if "routeKey" not in event:  # EventBridge schedule
+        return _top_up()
     route = event.get("routeKey", "")
     cid = (event.get("pathParameters") or {}).get("id")
     try:
@@ -244,6 +288,7 @@ def handler(event, context):
         actor = _actor(event, body)
         user, groups = _identity(event)
         if route == "POST /cases":
+            _spend("public_report")  # public route: every report counts
             case = S.create_case({**_report(body), **_media(body)}, actor=actor)
             LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
                           Payload=json.dumps({"case_id": case["case_id"]}).encode())
@@ -251,6 +296,7 @@ def handler(event, context):
         if route == "POST /cases/{id}/destination":
             _require(groups, "crew")
             _own_case(cid, user, groups)
+            _spend("staff_paid")
             out = _destination(cid, actor)
             return _resp(200, out) if out else _resp(404, {"error": "not found"})
         if route == "POST /crews/{crew}/route":
@@ -258,6 +304,7 @@ def handler(event, context):
             _require(groups, "crew")
             if "coordinator" not in groups and crew != user:
                 raise Forbidden("crews can only plan their own route")
+            _spend("staff_paid")
             return _resp(200, _route(crew, body))
         if route == "GET /cases/{id}/audio":
             _require(groups, "crew")
@@ -265,6 +312,7 @@ def handler(event, context):
             case = S.get_case(cid)
             if not case:
                 return _resp(404, {"error": "not found"})
+            _spend("staff_paid")
             text = ops.crew_instruction(case)
             mp3 = POLLY.synthesize_speech(Text=text, VoiceId="Kajal", Engine="neural", LanguageCode="hi-IN",
                                           OutputFormat="mp3")["AudioStream"].read()
@@ -275,6 +323,7 @@ def handler(event, context):
             q = ((event.get("queryStringParameters") or {}).get("q") or "").strip()
             if not q or len(q) > 200:
                 raise ValueError("q must be 1 to 200 chars")
+            _spend("places")
             return _resp(200, geo.places(PLACES, q))
         if route == "GET /shelters":
             return _resp(200, _shelters())
@@ -284,6 +333,16 @@ def handler(event, context):
                 return _resp(404, {"error": "not found"})
             return _resp(200, {"state": case["state"], "updated_at": case["updated_at"],
                                "shelter": (case.get("destination") or {}).get("name")})
+        if route == "GET /me":
+            return _resp(200, {"user": user, "groups": sorted(groups), "shelter_id": _assigned(user) if user else None})
+        if route == "POST /staff/{user}/shelter":
+            _require(groups)  # coordinator only
+            who, sid = (event.get("pathParameters") or {}).get("user", ""), body.get("shelter_id")
+            if not USER_RE.match(who) or sid not in {s["shelter_id"] for s in _shelters()}:
+                raise ValueError("need a username and a known shelter_id")
+            S3.put_object(Bucket=BUCKET, Key=f"staff/{who}.json", ContentType="application/json",
+                          Body=json.dumps({"shelter_id": sid, "by": user, "at": store.now()}).encode())
+            return _resp(200, {"user": who, "shelter_id": sid})
         if route in ("GET /cases", "GET /cases/{id}"):
             _require(groups, "crew", "caretaker", "spotter")
         if route == "GET /cases":
@@ -320,5 +379,8 @@ def handler(event, context):
         return _resp(409, {"error": f"invalid transition: {e}"})
     except Forbidden as e:
         return _resp(403, {"error": str(e)})
+    except OverQuota as e:
+        return _resp(429, {"error": f"today's demo limit for {e} is used up; try again tomorrow. "
+                                    "In an emergency call 112."})
     except store.Conflict:
         return _resp(409, {"error": "case was changed by someone else; refresh"})
