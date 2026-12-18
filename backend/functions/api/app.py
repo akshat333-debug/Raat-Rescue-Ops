@@ -9,6 +9,7 @@ POST /uploads                    {"kind": photo|audio, "content_type"} -> presig
 POST /cases/{id}/destination     pick shelter + backup by rules on real road times; saved on the case
 POST /crews/{crew}/route         {"lat", "lon", "seats"} -> pickup order for this van's claimed cases
 GET  /cases/{id}/audio           Hindi voice instruction for the crew (Polly Kajal), text built in code
+GET  /track/{id}                 public: the reporter follows their case (state + shelter name only)
 """
 import base64
 import json
@@ -37,6 +38,7 @@ UPLOAD_TYPES = {
     "audio": {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav"},
 }
 MAX_UPLOAD = 10 * 1024 * 1024
+ID_RE = re.compile(r"^[0-9a-f]{32}$")
 KEY_RE = re.compile(r"^uploads/(photo|audio)/[0-9a-f]{32}\.[a-z0-9]{3,4}$")
 MAX_TEXT = 1000
 
@@ -276,6 +278,12 @@ def handler(event, context):
             return _resp(200, geo.places(PLACES, q))
         if route == "GET /shelters":
             return _resp(200, _shelters())
+        if route == "GET /track/{id}":  # the 32-hex id is only known to whoever sent the report
+            case = S.get_case(cid) if ID_RE.match(cid or "") else None
+            if not case:
+                return _resp(404, {"error": "not found"})
+            return _resp(200, {"state": case["state"], "updated_at": case["updated_at"],
+                               "shelter": (case.get("destination") or {}).get("name")})
         if route in ("GET /cases", "GET /cases/{id}"):
             _require(groups, "crew", "caretaker", "spotter")
         if route == "GET /cases":

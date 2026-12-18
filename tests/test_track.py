@@ -1,0 +1,43 @@
+"""Public tracking: the spotter who reported sees the case move, and nothing private about the person."""
+import importlib
+import json
+import os
+import sys
+import unittest
+
+import boto3
+from moto import mock_aws
+
+
+@mock_aws
+class TrackTest(unittest.TestCase):
+    def setUp(self):
+        os.environ.update(DATA_BUCKET="rro-data", AWS_DEFAULT_REGION="ap-southeast-2", ENRICH_FUNCTION="x")
+        boto3.client("s3").create_bucket(Bucket="rro-data", CreateBucketConfiguration={"LocationConstraint": "ap-southeast-2"})
+        sys.path[:0] = ["backend", "backend/functions/api"]
+        sys.modules.pop("app", None)
+        self.app = importlib.import_module("app")
+
+    def tearDown(self):
+        del sys.path[:2]
+
+    def track(self, cid):
+        return self.app.handler({"routeKey": "GET /track/{id}", "pathParameters": {"id": cid}}, None)
+
+    def test_shows_state_and_shelter_name_only(self):
+        c = self.app.S.create_case({"lat": 28.6, "lon": 77.2, "text": "budhe baba", "location_source": "gps"}, actor="public:x")
+        self.app.S.enrich(c["case_id"], {"destination": {"name": "Raza Bazar", "lat": 28.62, "lon": 77.2}}, actor="rules")
+        r = self.track(c["case_id"])
+        self.assertEqual(r["statusCode"], 200)
+        body = json.loads(r["body"])
+        self.assertEqual(body["state"], "triaged")
+        self.assertEqual(body["shelter"], "Raza Bazar")
+        self.assertEqual(set(body), {"state", "shelter", "updated_at"})  # no text, place, photo or crew
+
+    def test_unknown_or_malformed_id_is_404(self):
+        self.assertEqual(self.track("0" * 32)["statusCode"], 404)
+        self.assertEqual(self.track("../shelters")["statusCode"], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

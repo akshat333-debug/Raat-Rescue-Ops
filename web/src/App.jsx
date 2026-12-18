@@ -25,11 +25,33 @@ const SIDE_NOTE = {
   rerouted: 'Shelter said no: sent to the next one',
 }
 
+const STATE_LABEL = { triaged: 'triaged', claimed: 'van assigned', en_route: 'van on the way', picked_up: 'picked up',
+  refused: 'refused to come', recheck_scheduled: 're-check set', denied_at_shelter: 'shelter said no',
+  rerouted: 'sent to the next shelter' }
+
 function useCases() {
   const [cases, setCases] = useState([])
   const [error, setError] = useState('')
+  const [toasts, setToasts] = useState([])
+  const seen = useRef(null) // case_id -> state at the last poll; null before the first load
   const reload = useCallback(() => {
-    api('/cases').then((c) => { setCases(c); setError('') }, (e) => setError(e.message))
+    api('/cases').then((c) => {
+      const before = seen.current
+      seen.current = Object.fromEntries(c.map((x) => [x.case_id, x.state]))
+      if (before) {
+        const news = c.filter((x) => before[x.case_id] !== x.state)
+          .map((x) => ({ id: x.case_id + x.state, text: before[x.case_id] ? `${short(x.case_id)} ${STATE_LABEL[x.state] || x.state}`
+            : `New report ${short(x.case_id)}`, hot: !before[x.case_id] && x.priority === 'urgent' }))
+        // closed cases leave the open list: say where they went
+        Object.keys(before).filter((id) => !seen.current[id]).forEach((id) => news.push({ id: id + 'closed', text: `${short(id)} closed` }))
+        if (news.length) {
+          setToasts((t) => [...t, ...news].slice(-3))
+          setTimeout(() => setToasts((t) => t.filter((x) => !news.includes(x))), 4500)
+        }
+      }
+      setCases(c)
+      setError('')
+    }, (e) => setError(e.message))
   }, [])
   useEffect(() => {
     reload()
@@ -39,7 +61,64 @@ function useCases() {
     document.addEventListener('visibilitychange', tick)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [reload])
-  return { cases, error, setError, reload }
+  return { cases, error, setError, reload, toasts }
+}
+
+function Toasts({ items }) {
+  return (
+    <ul className="toasts" aria-live="polite">
+      {items.map((t) => <li key={t.id} className={t.hot ? 'hot' : ''}>{t.text}</li>)}
+    </ul>
+  )
+}
+
+// what the reporter sees as their case moves; the public route returns state and shelter name only
+const TRACK_TEXT = {
+  reported: () => 'Van teams can see it now. Waiting for a van.', triaged: () => 'Van teams can see it now. Waiting for a van.',
+  claimed: () => 'A van has taken it.', en_route: () => 'A van is on the way.',
+  picked_up: (s) => `Picked up. Heading to ${s || 'a shelter'}.`, rerouted: (s) => `Picked up. Heading to ${s || 'a shelter'}.`,
+  denied_at_shelter: () => 'The shelter was full. The control room is finding another one.',
+  delivered: (s) => `Safe inside ${s || 'a shelter'} tonight. Thank you for reporting.`,
+  refused: () => 'The person chose not to come. The van left a blanket if they wanted one.',
+  recheck_scheduled: () => 'The person chose not to come. A van will check again in 2 hours.',
+  duplicate: () => 'Someone else reported the same people. That report is being handled.',
+  cancelled: () => 'The control room closed this report.',
+}
+
+function Track({ id, onDone }) {
+  const [t, setT] = useState(null)
+  useEffect(() => {
+    const get = () => document.hidden || api(`/track/${id}`).then(setT, () => {})
+    get()
+    const i = setInterval(get, 5000)
+    return () => clearInterval(i)
+  }, [id])
+  const state = t?.state || 'reported'
+  return (
+    <section className={`sent ${state}`} role="status">
+      <h2>{state === 'delivered' ? 'Safe tonight' : 'Reported'} <span className="muted">{short(id)}</span></h2>
+      <Rail key={state} state={state} />
+      <p className="track">{TRACK_TEXT[state]?.(t?.shelter)}</p>
+      {!['delivered', 'cancelled', 'duplicate'].includes(state) && <p className="hint live-dot">Live: this page updates by itself.</p>}
+      <p className="muted">Stay nearby only if it is safe. If the person is injured or unconscious, call <a href="tel:112">112</a>.</p>
+      <button className="primary" onClick={onDone}>Report someone else</button>
+    </section>
+  )
+}
+
+function Stats({ cases }) {
+  const waiting = cases.filter((c) => ['reported', 'triaged'].includes(c.state))
+  const oldest = waiting.reduce((m, c) => Math.max(m, Date.now() - new Date(c.updated_at)), 0)
+  const tiles = [
+    ['Open', cases.length], ['Urgent', cases.filter((c) => c.priority === 'urgent').length],
+    ['Waiting for a van', waiting.length], ['In a van', cases.filter((c) => ['claimed', 'en_route', 'picked_up', 'rerouted'].includes(c.state)).length],
+    ['Longest wait', waiting.length ? `${Math.round(oldest / 60000)} min` : '–'],
+  ]
+  return (
+    <dl className="stats">
+      {tiles.map(([k, v]) => <div key={k} className={k === 'Urgent' && v ? 'hot' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}
+    </dl>
+  )
 }
 
 const RANK = { urgent: 0, high: 1, normal: 2 }
@@ -91,7 +170,7 @@ function Spotter() {
   const [photo, setPhoto] = useState(null)
   const [voice, setVoice] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(null)
+  const [done, setDone] = useState(() => localStorage.getItem('rro-track')) // case id this phone reported last
   const [err, setErr] = useState('')
   const [choices, setChoices] = useState(null) // Delhi places matching the typed landmark; the spotter picks one
   useEffect(() => {
@@ -123,7 +202,8 @@ function Spotter() {
       if (photo) media.photo_key = await upload('photo', photo)
       if (voice) media.audio_key = await upload('audio', voice)
       const c = await api('/cases', { method: 'POST', body: { ...where, ...media, text, actor: 'spotter' } })
-      setDone(c)
+      localStorage.setItem('rro-track', c.case_id)
+      setDone(c.case_id)
       setText('')
       setLandmark('')
       setPhoto(null)
@@ -134,15 +214,7 @@ function Spotter() {
     }
     setBusy(false)
   }
-  if (done)
-    return (
-      <section className="sent" role="status">
-        <h2>Reported</h2>
-        <p>Van teams can see it now ({short(done.case_id)}).{done.landmark_match && ` Placed at ${done.landmark_match}.`}</p>
-        <p className="muted">Stay nearby only if it is safe. If the person is injured or unconscious, call 112.</p>
-        <button className="primary" onClick={() => setDone(null)}>Report someone else</button>
-      </section>
-    )
+  if (done) return <Track id={done} onDone={() => { localStorage.removeItem('rro-track'); setDone(null) }} />
   const where = landmark.trim() ? 'Using the landmark you typed'
     : pos ? 'Using your location' : pos === false ? 'Location is off: type a landmark' : 'Finding your location…'
   return (
@@ -250,7 +322,7 @@ function CaseCard({ c, actions }) {
       {c.transcript && c.text && <p className="muted">Heard: {c.transcript}</p>}
       {c.landmark_match && <p className="muted">At {c.landmark_match}</p>}
       {c.state !== 'reported' && <Who c={c} />}
-      <Rail state={c.state} />
+      <Rail key={c.state} state={c.state} />
       {SIDE_NOTE[c.state] && <p className="side">{SIDE_NOTE[c.state]}</p>}
       {c.destination && (
         <div className="dest">
@@ -327,7 +399,9 @@ function Assistant({ act }) {
     setOut(await api('/agent', { method: 'POST', body: { question: q } }).catch((err) => ({ answer: err.message, proposals: [] })))
     setBusy(false)
   }
-  const confirm = (p) => act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of })
+  const confirm = (p) => (p.action === 'assign'
+    ? act(`/cases/${p.case_id}/claim`, { crew_id: p.crew_id })
+    : act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of }))
     .then(() => setOut((o) => ({ ...o, proposals: o.proposals.filter((x) => x !== p) })))
   return (
     <section className="panel">
@@ -339,9 +413,11 @@ function Assistant({ act }) {
       </form>
       {out && <p className="answer">{out.answer}</p>}
       {out?.proposals.map((p) => (
-        <div key={p.case_id + p.to} className="proposal">
-          <p><strong>{p.action}</strong> {short(p.case_id)}{p.of && `, same as ${short(p.of)}`}: {p.reason}</p>
-          <button className="primary" type="button" onClick={() => confirm(p)}>Confirm {p.action}</button>
+        <div key={p.case_id + p.action} className="proposal">
+          <p><strong>{p.action}</strong> {short(p.case_id)}{p.of && `, same as ${short(p.of)}`}{p.crew_id && ` to ${p.crew_id}`}: {p.reason}</p>
+          <button className="primary" type="button" onClick={() => confirm(p)}>
+            {p.action === 'assign' ? `Send ${p.crew_id}` : `Confirm ${p.action}`}
+          </button>
         </div>
       ))}
     </section>
@@ -429,7 +505,7 @@ function MyShelter({ value, onChange }) {
 }
 
 function Board({ role, user }) {
-  const { cases, error, setError, reload } = useCases()
+  const { cases, error, setError, reload, toasts } = useCases()
   const crew = user.name
   const act = (path, body) => api(path, { method: 'POST', body })
     .then(reload, (e) => setError(e.message))
@@ -511,8 +587,9 @@ function Board({ role, user }) {
           {incoming.length > 0 && <span className="muted">closest {Math.min(...incoming.map((c) => c.destination.road_minutes))} min away</span>}
         </p>
       )}
+      <Toasts items={toasts} />
       {error && <p role="alert" className="error">{error}</p>}
-      {role === 'coordinator' && <><Assistant act={act} /><MorningReport /></>}
+      {role === 'coordinator' && <><Stats cases={cases} /><Assistant act={act} /><MorningReport /></>}
       {['crew', 'coordinator'].includes(role) && <CaseMap cases={cases} />}
       <CaseList cases={shown} actions={actions} empty={empty} />
     </>

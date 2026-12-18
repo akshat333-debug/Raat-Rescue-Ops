@@ -25,12 +25,19 @@ def rows(cases, now):
     return out
 
 
-def valid_proposals(proposals, cases):
-    """Keep only proposals a coordinator could actually carry out now; each gets the API transition it maps to."""
+def valid_proposals(proposals, cases, vans=()):
+    """Keep only proposals a coordinator could actually carry out now; each gets the API transition it maps to.
+    "assign" (send a van login in `vans` to a waiting case) becomes a claim made by the coordinator."""
     by_id = {c["case_id"]: c for c in cases}
     out = []
     for p in proposals:
-        c, to = by_id.get(p.get("case_id")), ACTIONS.get(p.get("action"))
+        c = by_id.get(p.get("case_id"))
+        if p.get("action") == "assign":
+            if c and c["state"] in store.CLAIMABLE and p.get("crew") in vans:
+                out.append({"case_id": c["case_id"], "action": "assign", "crew_id": p["crew"],
+                            "reason": str(p.get("reason") or "")[:200]})
+            continue
+        to = ACTIONS.get(p.get("action"))
         if not c or not to or c["state"] not in store.ALLOWED_FROM[to]:
             continue
         if to == "duplicate" and (p.get("of") not in by_id or p.get("of") == c["case_id"]):

@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 18, 2026, ~07:30 IST by Akshat's Claude session.
+**Last updated:** Dec 18, 2026, ~13:45 IST by Akshat's Claude session.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Current focus:** Day 3 built; demo script, architecture doc and judges README written (D-35). Team: set passwords and run `docs/demo-script.md`; record and label voice notes so DEV/TEST can be scored. Biggest open gap: no intake accuracy number yet.
 
@@ -20,6 +20,8 @@
 - [x] Switched to Raat Rescue Ops (D-16); stack chosen (D-17); safety, ethics and eval rules (D-18 to D-22)
 - [x] AWS access check for every planned service (list calls OK; SES in sandbox)
 - [x] Docs rewritten for Rescue Ops: `project.md`, `decisions.md`, this file, `CLAUDE.md`, `README.md`
+
+- [x] Live staff loop re-run; assistant suggests vans; public live tracker for reporters; stats, notices, map motion (D-46)
 
 ## In progress
 - [ ] Nothing in progress. Start at the first item under Next.
@@ -79,7 +81,7 @@
 - [x] Judges get shared demo logins in the README (D-43)
 - [x] Per-route limits on paid AI routes, polling paused in hidden tabs, staged demo cases seeded (D-44)
 - [x] Spotter picks the landmark from Delhi matches with their area (D-45)
-- [ ] Team: run `backend/demo-logins.sh` (sets the password, fills the README, pushes)
+- [x] Team: run `backend/demo-logins.sh` (sets the password, fills the README, pushes)
 - [ ] Make the repo public before Dec 20 8 AM; submit
 
 ## Team admin

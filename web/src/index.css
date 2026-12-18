@@ -144,5 +144,30 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .login h2 { font-size: 1.3rem; }
 .demo { margin-top: 2.5rem; color: #6f7a96; font-size: .82rem; text-align: center; }
 
+/* motion: each case arrives once, the lit step re-lights when the state changes, news slides in */
+@keyframes arrive { from { opacity: 0; transform: translateY(.5rem); } }
+@keyframes light { 0% { box-shadow: 0 0 0 0 #f5a524; transform: scale(.6); } 60% { box-shadow: 0 0 1rem .45rem #f5a52499; transform: scale(1.35); } }
+@keyframes fill { from { transform: scaleX(0); } }
+@keyframes breathe { 50% { opacity: .35; } }
+.case, .sent, .panel, .proposal { animation: arrive .35s ease-out both; }
+.rail li.now::before { animation: light .9s ease-out; }
+.rail li.now::after { transform-origin: left; animation: fill .6s ease-out; }
+.sent.delivered { box-shadow: inset 0 0 0 1px #5cc98b55, 0 0 2.5rem -.5rem #5cc98b66; }
+.sent.delivered .rail li.now::before { background: var(--safe); box-shadow: 0 0 .6rem .2rem #5cc98b80; }
+.track { font-size: 1.15rem; margin: .9rem 0 .4rem; }
+.live-dot::before { content: ''; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: var(--safe);
+  margin-right: .4rem; animation: breathe 1.6s ease-in-out infinite; }
+.toasts { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); width: min(26rem, calc(100% - 2rem));
+  list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; z-index: 10; pointer-events: none; }
+.toasts li { background: #233263; border: 1px solid var(--line); border-left: 3px solid var(--lamp); border-radius: .6rem;
+  padding: .5rem .8rem; box-shadow: 0 .5rem 1.5rem #0008; animation: arrive .3s ease-out both; }
+.toasts li.hot { border-left-color: var(--signal); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .5rem; margin: 0 0 1rem; }
+.stats div { background: var(--surface); border-radius: .8rem; padding: .55rem .75rem; }
+.stats dt { color: var(--mist); font-size: .78rem; }
+.stats dd { margin: 0; font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stats .hot dd { color: #ff8a87; }
+.legend li.dash::before { width: 1rem; height: 0; border-radius: 0; border-top: 2px dashed var(--lamp); background: none; vertical-align: middle; }
+
 @media (max-width: 420px) { h1 { font-size: 1.3rem; } .who { font-size: .82rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

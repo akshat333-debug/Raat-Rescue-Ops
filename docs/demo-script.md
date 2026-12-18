@@ -14,8 +14,8 @@ Every case here is **staged by the team** and the app footer says so (D-19). Use
 ## Scene A: report to delivered (main loop)
 1. **Spotter**: take a photo, record a Hindi voice note, e.g. "Nizamuddin station gate 1 ke paas ek budhi aurat hai, bukhaar hai, kaanp rahi hai". Type the landmark "Nizamuddin station" (or allow GPS inside Delhi). **Send report**.
    - With a typed landmark, expect "Which one? Tap it to send" with matches and their areas. Tap "Nizamuddin Station, Nizamuddin".
-   - Expect: "Reported. Van teams can see it now (#id). Placed at …".
-2. **Coordinator**: within about 30 s the case shows as **triaged, urgent**, with elderly, female and sick, the **Call 112 / 102** banner, tonight's minimum temperature, and the transcript. It appears amber on the map, and its progress line shows **Reported**.
+   - Expect: a live tracker with the same progress rail as the staff cards: "Van teams can see it now. Waiting for a van." Keep this phone open: it updates by itself as the van takes the case, picks the person up and the shelter confirms ("Safe inside <shelter> tonight"). It shows the state and shelter name only, never the person's details.
+2. **Coordinator**: the stats strip at the top (open, urgent, waiting for a van, in a van, longest wait) and a "New report" notice at the bottom. Within about 30 s the case shows as **triaged, urgent**, with elderly, female and sick, the **Call 112 / 102** banner, tonight's minimum temperature, and the transcript. It appears amber on the map, and its progress line shows **Reported**.
 3. **Crew (`van-7`)**: the case is at the top of the queue. **Take this case**.
    - Expect: "Take to <Women or Families shelter>", "N min by road, X spare beds (count of <date>)", "Backup: …". Road minutes come from Amazon Location.
    - Press **Hear in Hindi**: Polly (Kajal) reads the instruction.
@@ -42,7 +42,7 @@ Every case here is **staged by the team** and the app footer says so (D-19). Use
 1. Spotter: two reports about the same staged person, 1 minute apart, same place.
    - Expect on the second: "Maybe the same people as #…". Coordinator presses **Same as #…**. Only the later report can be marked; the API refuses a pair that would close both.
 2. Leave one case unclaimed. Coordinator, under **Ask the assistant**: "Which cases have waited too long and what should I do?"
-   - Expect in about 20 s: an answer and **proposals** (release, cancel or duplicate), each with a reason and a **Confirm …** button. Nothing changes until Confirm.
+   - Expect in about 20 s: a short plain answer and **proposals**, each with a reason. For a case waiting for a van it suggests a free van: **Send van-7**. Others: release, cancel or duplicate (**Confirm …**). Nothing changes until you click; the map then draws a dashed line from the case to its shelter.
    - Point out: the AI only proposes; code checks every proposal against the state machine.
 
 ## Scene E: morning report

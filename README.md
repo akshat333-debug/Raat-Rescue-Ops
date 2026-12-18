@@ -6,10 +6,10 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 
 | Screen | Who | What they do |
 |---|---|---|
-| Report | anyone, no login | Describe the person (text or Hindi voice), add a landmark or GPS, send |
+| Report | anyone, no login | Describe the person (text or Hindi voice), add a landmark or GPS, send, then watch the case move live until the person is inside a shelter |
 | Van | rescue van crew | Take a case, get a suitable shelter and a backup on real road times, hear the case in Hindi, mark progress or a refusal |
 | Shelter | shelter caretaker | See who is heading to their shelter, confirm arrival or say "can't take" (the case re-routes itself) |
-| Control room | coordinator | Live map and board, an assistant that suggests actions they confirm, the morning report |
+| Control room | coordinator | Live stats, map (urgent cases pulse, dashed line to each van's shelter) and board, an assistant that suggests which van to send and other actions they confirm, the morning report |
 
 ## For judges
 - **Live app:** https://main.dfj1qn8mebo0c.amplifyapp.com (spotter screen is open to anyone; staff screens need a login)

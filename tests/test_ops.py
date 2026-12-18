@@ -38,6 +38,13 @@ class ProposalTest(unittest.TestCase):
         self.assertEqual(got, [])
 
 
+    def test_assign_needs_a_waiting_case_and_a_real_van(self):
+        got = ops.valid_proposals([{"case_id": "c2", "action": "assign", "crew": "van-7", "reason": "nearest free van"},
+                                   {"case_id": "c3", "action": "assign", "crew": "van-99"},  # not a van login
+                                   {"case_id": "c1", "action": "assign", "crew": "van-7"}],  # already claimed
+                                  self.CASES, vans={"van-7"})
+        self.assertEqual(got, [{"case_id": "c2", "action": "assign", "crew_id": "van-7", "reason": "nearest free van"}])
+
 class NightCountsTest(unittest.TestCase):
     SINCE = "2026-12-17T06:30:00+00:00"  # noon IST
 

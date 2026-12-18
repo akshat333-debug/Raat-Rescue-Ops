@@ -124,6 +124,7 @@ Resources:
         Claim: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/claim"}}
         Transition: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/transition"}}
         Shelters: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /shelters, Auth: {Authorizer: NONE}}}  # public: spotters
+        Track: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/track/{id}", Auth: {Authorizer: NONE}}}  # public: the reporter follows their case
         Places: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /places, Auth: {Authorizer: NONE}}}  # public: spotters pick a landmark
         Uploads: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /uploads, Auth: {Authorizer: NONE}}}  # public: spotters
         Destination: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/destination"}}
@@ -202,6 +203,7 @@ Resources:
       Environment:
         Variables:
           DATA_BUCKET: !Ref DataBucket
+          USER_POOL_ID: !Ref UserPool  # van logins = members of the crew group
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
         - Statement:
@@ -211,6 +213,9 @@ Resources:
             - Effect: Allow
               Action: bedrock-mantle:CallWithBearerToken
               Resource: "*"
+            - Effect: Allow
+              Action: cognito-idp:ListUsersInGroup
+              Resource: !GetAtt UserPool.Arn
       Events:
         Agent: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /agent}}
         MakeReport: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /reports}}

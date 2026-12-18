@@ -14,16 +14,21 @@ from shared import extract, ops, store
 BUCKET = os.environ["DATA_BUCKET"]
 S3 = boto3.client("s3")
 S = store.CaseStore(S3, BUCKET)
+COGNITO = boto3.client("cognito-idp")
 IST = timezone(timedelta(hours=5, minutes=30))
 MODEL = None
 
 AGENT_PROMPT = """Reasoning: low
 You help the night coordinator of a cold-night rescue service in Delhi. Read cases only through your tools.
-Answer briefly and plainly, naming cases by the first 6 characters of their id.
+Answer in 2 to 5 short plain sentences, naming cases by the first 6 characters of their id.
+Plain text only: no markdown, no tables, no headings, no bullet points, no asterisks.
 You cannot change anything. To suggest an action, call propose() once per case; the coordinator decides.
-Actions: release (a van holds a claimed or en_route case with no progress: put it back in the queue),
+Actions: assign (a case waiting for a van: send a van from list_vans, preferring one with no active cases;
+give the van in `crew`), release (a van holds a claimed or en_route case with no progress: put it back in the queue),
 cancel (a report that is not real or no longer needed), duplicate (same people as another open case; give its id in `of`).
 Only propose with a clear reason from the data. Never invent cases or numbers.
+When cases wait for a van, call list_vans and propose assign for the most urgent waiting cases, one case per free van
+(a van with 0 active cases) first; say in the answer which van you suggest for which case.
 States: reported/triaged = waiting for a van; claimed/en_route = a van has it; picked_up/rerouted = person is in the van;
 refused = the person said no; recheck_scheduled = refused on a cold night, a timer puts it back in the queue by itself,
 so it needs no action; denied_at_shelter = the shelter said no and no other suitable shelter was found."""
@@ -60,6 +65,8 @@ def ask(question):
 
     cases = S.list_open()
     proposed = []
+    vans = {u["Username"] for u in COGNITO.list_users_in_group(UserPoolId=os.environ["USER_POOL_ID"],
+                                                                GroupName="crew")["Users"]}
 
     @tool
     def list_open_cases() -> list:
@@ -68,16 +75,22 @@ def ask(question):
         return ops.rows(cases, datetime.now(timezone.utc))
 
     @tool
-    def propose(case_id: str, action: str, reason: str, of: str = "") -> str:
-        """Suggest one action for the coordinator to confirm. action: release, cancel or duplicate.
-        case_id and of may be the full id or its first 6 characters."""
+    def list_vans() -> list:
+        """Every rescue van login and how many cases it holds now (claimed or en_route)."""
+        busy = lambda v: sum(1 for c in cases if c.get("crew_id") == v and c["state"] in ("claimed", "en_route"))
+        return [{"crew": v, "active_cases": busy(v)} for v in sorted(vans)]
+
+    @tool
+    def propose(case_id: str, action: str, reason: str, of: str = "", crew: str = "") -> str:
+        """Suggest one action for the coordinator to confirm. action: assign, release, cancel or duplicate.
+        case_id and of may be the full id or its first 6 characters. crew: the van for assign."""
         full = lambda x: next((c["case_id"] for c in cases if x and c["case_id"].startswith(x)), x)
-        proposed.append({"case_id": full(case_id), "action": action, "reason": reason, "of": full(of)})
+        proposed.append({"case_id": full(case_id), "action": action, "reason": reason, "of": full(of), "crew": crew})
         return "noted for the coordinator"
 
-    agent = Agent(model=_model(), system_prompt=AGENT_PROMPT, tools=[list_open_cases, propose], callback_handler=None)
+    agent = Agent(model=_model(), system_prompt=AGENT_PROMPT, tools=[list_open_cases, list_vans, propose], callback_handler=None)
     answer = str(agent(question[:500])).strip()
-    return {"answer": answer, "proposals": ops.valid_proposals(proposed, cases)}
+    return {"answer": answer, "proposals": ops.valid_proposals(proposed, cases, vans)}
 
 
 def morning_report(now=None):
