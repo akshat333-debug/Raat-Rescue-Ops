@@ -11,3 +11,4 @@ web/dist/
 .build/
 eval/asr/
 web/site.zip
+.claude/

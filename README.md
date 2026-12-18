@@ -17,7 +17,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 - **Why not just DUSIB's app or helpline?** Reporting already exists: DUSIB's Rain Basera app and the 14461 helpline feed its 24x7 control room ([delhishelterboard.in](https://delhishelterboard.in/)). We found no public tool for what comes after a report: which of the 15 vans takes it, which shelter is suitable and has a bed on real road times, what happens when that shelter says no, whether the person actually got inside, and when to go back to someone who refused. That is what this does. It would sit behind those channels, not replace them.
 - **The 10,000 empty beds figure** is our sum of DUSIB's own published nightly occupancy reports (382 shelters), not a figure DUSIB states. Anyone can re-run it: `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Public capacity figures disagree (DUSIB's site says about 7,092 places in 197 permanent shelters; officials have also said 18,000), so we use only the nightly counts.
 - **What it does:** a spotter reports a person in the cold (photo, Hindi voice note, GPS or landmark). The system triages it, a van claims it and gets a suitable shelter with real road times, the caretaker confirms arrival or says "can't take" and the case is re-routed, a refusal on a night colder than 10°C schedules a re-check 2 hours later, and a coordinator assistant suggests actions that a human confirms. A morning report counts the night.
-- **AWS:** Lambda, API Gateway, Cognito, S3, Bedrock (via Strands Agents), Transcribe, Polly, Amazon Location, EventBridge Scheduler and cron, SAM. Diagram: [`docs/architecture.md`](docs/architecture.md).
+- **AWS:** Lambda, API Gateway, Cognito, S3, Bedrock (via Strands Agents), Transcribe, Polly, Amazon Location, Rekognition (blurs faces in spotter photos), EventBridge Scheduler and cron, SAM. Diagram: [`docs/architecture.md`](docs/architecture.md).
 - **Safety:** the AI extracts fields and writes text. Priority, shelter choice, timers and every state change are plain code with an audit log. Medical cases show "Call 112 / 102"; we never replace emergency services.
 - **Honesty:** every case in the demo is staged by the team. Shelter data, road times, forecasts and all AWS calls are real.
 - **Try it:** open the live app. *Report* needs no login. For the staff screens, sign in on the *Van*, *Shelter* or *Control room* tab:
@@ -34,6 +34,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 - [`project.md`](project.md): problem, evidence, product, architecture, evaluation plan
 - [`docs/architecture.md`](docs/architecture.md): service and case-state diagrams, who decides what
 - [`docs/demo-script.md`](docs/demo-script.md) and [`docs/video-script.md`](docs/video-script.md)
+- [`docs/design.md`](docs/design.md): design references and rules
 - [`decisions.md`](decisions.md): every decision with its reason; [`tasklist.md`](tasklist.md): progress
 
 ## Layout
@@ -41,7 +42,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 - `backend/`: AWS SAM app (`template.yaml`), Python Lambdas in `functions/`, shared logic in `shared/`.
 - `web/`: React + Vite app with the four role screens.
 - `eval/`: intake extraction evaluation on real recorded voice notes (see `eval/README.md`).
-- `tests/`: unit tests (84, standard library `unittest` with `moto` for S3).
+- `tests/`: unit tests (90, standard library `unittest` with `moto` for S3).
 - `docs/`: architecture, demo and video scripts.
 - `data/`: parsed DUSIB shelter CSVs (names, capacity, nightly counts only).
 

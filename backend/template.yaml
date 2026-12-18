@@ -192,6 +192,9 @@ Resources:
               Action: [transcribe:StartTranscriptionJob, transcribe:GetTranscriptionJob]
               Resource: "*"
             - Effect: Allow
+              Action: rekognition:DetectFaces
+              Resource: "*"
+            - Effect: Allow
               Action: bedrock-mantle:CreateInference
               Resource: !Sub "arn:aws:bedrock-mantle:${AWS::Region}:${AWS::AccountId}:project/*"
             - Effect: Allow

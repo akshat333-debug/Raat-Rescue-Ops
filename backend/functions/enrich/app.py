@@ -1,6 +1,7 @@
 """Enrichment, invoked async by the API after a case is created:
 voice note -> Transcribe hi-IN -> LLM extraction (fields only) -> rules: priority, 112 banner, duplicate suggestions.
 Every decision comes from shared/rules.py; the LLM only fills fields (D-18)."""
+import io
 import json
 import os
 import time
@@ -14,6 +15,7 @@ from shared import extract, rules, store
 BUCKET = os.environ["DATA_BUCKET"]
 S3 = boto3.client("s3")
 TRANSCRIBE = boto3.client("transcribe")
+REKOGNITION = boto3.client("rekognition")
 S = store.CaseStore(S3, BUCKET)
 MODEL = None  # built on first use (cold start stays fast for cases with no text)
 METEO = ("https://api.open-meteo.com/v1/forecast?latitude={lat:.3f}&longitude={lon:.3f}"
@@ -48,11 +50,43 @@ def transcribe(key, wait_s=100):
     raise TimeoutError(f"transcription {job} still running after {wait_s}s")
 
 
+def blur_faces(key):
+    """Blur every face Rekognition finds, overwriting the upload in place; returns how many.
+    Runs before any screen may show the photo (the API hides it until `faces_blurred` is set)."""
+    faces = REKOGNITION.detect_faces(Image={"S3Object": {"Bucket": BUCKET, "Name": key}})["FaceDetails"]
+    if not faces:
+        return 0
+    from PIL import Image, ImageFilter  # in the AI layer; imported only when there is a face
+
+    obj = S3.get_object(Bucket=BUCKET, Key=key)
+    img = Image.open(io.BytesIO(obj["Body"].read()))
+    fmt = img.format or "JPEG"
+    img = img.convert("RGB")
+    w, h = img.size
+    for f in faces:
+        b = f["BoundingBox"]
+        pad_x, pad_y = b["Width"] * 0.2, b["Height"] * 0.2  # cover hair and chin too
+        box = (max(0, int((b["Left"] - pad_x) * w)), max(0, int((b["Top"] - pad_y) * h)),
+               min(w, int((b["Left"] + b["Width"] + pad_x) * w)), min(h, int((b["Top"] + b["Height"] + pad_y) * h)))
+        if box[2] > box[0] and box[3] > box[1]:
+            region = img.crop(box)
+            img.paste(region.filter(ImageFilter.GaussianBlur(max(region.size) / 5)), box)
+    out = io.BytesIO()
+    img.save(out, fmt, quality=88)
+    S3.put_object(Bucket=BUCKET, Key=key, Body=out.getvalue(), ContentType=obj.get("ContentType", "image/jpeg"))
+    return len(faces)
+
+
 def handler(event, context):
     global MODEL
     cid = event["case_id"]
     case = S.get_case(cid)
     fields, text = {}, case.get("text", "")
+    if case.get("photo_key"):
+        try:
+            fields["faces_blurred"] = blur_faces(case["photo_key"])
+        except Exception as e:  # unchecked photo stays hidden: the API shows it only once faces_blurred is set
+            print("face blur failed:", repr(e))
     try:
         if case.get("audio_key"):
             fields["transcript"] = transcribe(case["audio_key"])

@@ -69,6 +69,19 @@ class ReportWithPickedPlaceTest(unittest.TestCase):
         r = self.app.handler({"routeKey": "GET /places", "queryStringParameters": {"q": " "}}, None)
         self.assertEqual(r["statusCode"], 400)
 
+    def test_photo_check_reports_age_and_distance_from_the_photos_own_tags(self):
+        now = self.app.datetime.now(self.app.timezone.utc)
+        taken = (now - self.app.timedelta(hours=26)).isoformat()
+        r = self.app._report({"lat": 28.6461, "lon": 77.2349, "text": "t",
+                              "photo_taken_at": taken, "photo_lat": 28.6461, "photo_lon": 77.2449})
+        self.assertEqual(r["photo_check"]["age_min"], 26 * 60)
+        self.assertAlmostEqual(r["photo_check"]["km"], 0.98, places=1)
+        self.assertTrue(r["photo_check"]["old"])
+
+    def test_photo_without_tags_or_with_junk_tags_gets_no_check(self):
+        r = self.app._report({"lat": 28.6461, "lon": 77.2349, "text": "t", "photo_taken_at": "yesterday", "photo_lat": "x"})
+        self.assertNotIn("photo_check", r)
+
 
 if __name__ == "__main__":
     unittest.main()

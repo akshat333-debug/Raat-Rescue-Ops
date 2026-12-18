@@ -20,7 +20,8 @@ MODEL = None
 
 AGENT_PROMPT = """Reasoning: low
 You help the night coordinator of a cold-night rescue service in Delhi. Read cases only through your tools.
-Answer in 2 to 5 short plain sentences, naming cases by the first 6 characters of their id.
+Answer in 2 to 5 short plain sentences, naming cases as # plus the first 6 characters of their id, copied
+character by character from the tool output (for example #c23746); never retype an id from memory.
 Plain text only: no markdown, no tables, no headings, no bullet points, no asterisks.
 You cannot change anything. To suggest an action, call propose() once per case; the coordinator decides.
 Actions: assign (a case waiting for a van: send a van from list_vans, preferring one with no active cases;

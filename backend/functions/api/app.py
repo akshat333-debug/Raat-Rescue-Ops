@@ -16,6 +16,7 @@ POST /staff/{user}/shelter       coordinator assigns a caretaker to a shelter {"
 """
 import base64
 import json
+import math
 import os
 import re
 import uuid
@@ -141,6 +142,30 @@ def _report(body):
     named = {k: body.get(k) for k in ("landmark", "landmark_match")}
     if all(isinstance(v, str) and v.strip() and len(v) <= 200 for v in named.values()):  # a place picked from GET /places
         out.update({k: v.strip() for k, v in named.items()}, location_source="landmark")
+    check = _photo_check(body, out["lat"], out["lon"])
+    if check:
+        out["photo_check"] = check
+    return out
+
+
+PHOTO_OLD_MIN = 60  # a photo taken over an hour before the report is shown to crews as old
+
+
+def _photo_check(body, lat, lon):
+    """Age and distance from the photo's own EXIF tags, read on the phone before they are stripped.
+    A hint for crews, not proof: a client can send anything here."""
+    out = {}
+    try:
+        taken = datetime.fromisoformat(body["photo_taken_at"])
+        if taken.tzinfo is None:
+            taken = taken.replace(tzinfo=IST)  # EXIF time has no zone; phones here are on IST
+        out["age_min"] = max(0, round((datetime.now(timezone.utc) - taken).total_seconds() / 60))
+        out["old"] = out["age_min"] > PHOTO_OLD_MIN
+    except (KeyError, TypeError, ValueError):
+        pass
+    plat, plon = body.get("photo_lat"), body.get("photo_lon")
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in (plat, plon)):
+        out["km"] = round(rules.metres(lat, lon, plat, plon) / 1000, 2)
     return out
 
 
@@ -174,7 +199,7 @@ def _media(body):
 
 
 def _with_urls(case):
-    if case.get("photo_key"):  # short-lived link; the bucket stays private
+    if case.get("photo_key") and "faces_blurred" in case:  # only once faces are blurred; short-lived link, private bucket
         case["photo_url"] = S3.generate_presigned_url("get_object", Params={"Bucket": BUCKET, "Key": case["photo_key"]},
                                                       ExpiresIn=3600)
     return case
