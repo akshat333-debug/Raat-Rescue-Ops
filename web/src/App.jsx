@@ -93,6 +93,7 @@ function Spotter() {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(null)
   const [err, setErr] = useState('')
+  const [choices, setChoices] = useState(null) // Delhi places matching the typed landmark; the spotter picks one
   useEffect(() => {
     navigator.geolocation?.getCurrentPosition(
       (p) => setPos({ lat: p.coords.latitude, lon: p.coords.longitude }),
@@ -101,10 +102,23 @@ function Spotter() {
   }, [])
   async function submit(e) {
     e.preventDefault()
+    if (!landmark.trim()) return send(pos)
+    // a typed landmark wins over GPS, but the spotter confirms which place it is: one name can match several
     setBusy(true)
     setErr('')
     try {
-      const where = landmark.trim() ? { landmark } : pos // a typed landmark wins over GPS
+      const found = await api(`/places?q=${encodeURIComponent(landmark.trim())}`)
+      if (!found.length) setErr('No place by that name in Delhi. Add the area, e.g. "Jama Masjid, Chandni Chowk".')
+      setChoices(found.length ? found : null)
+    } catch (e2) {
+      setErr(e2.message)
+    }
+    setBusy(false)
+  }
+  async function send(where) {
+    setBusy(true)
+    setErr('')
+    try {
       const media = {}
       if (photo) media.photo_key = await upload('photo', photo)
       if (voice) media.audio_key = await upload('audio', voice)
@@ -114,6 +128,7 @@ function Spotter() {
       setLandmark('')
       setPhoto(null)
       setVoice(null)
+      setChoices(null)
     } catch (e2) {
       setErr(e2.message)
     }
@@ -147,12 +162,25 @@ function Spotter() {
       </div>
       <p className="hint">Photo only if the person agrees.</p>
       <label htmlFor="landmark">Where</label>
-      <input id="landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} maxLength={200}
+      <input id="landmark" value={landmark} onChange={(e) => { setLandmark(e.target.value); setChoices(null) }} maxLength={200}
         placeholder="Nearest landmark, e.g. AIIMS gate 2" />
       <p className={pos || landmark.trim() ? 'hint ok' : 'hint'}>{where}</p>
-      <button className="primary" disabled={busy || !(text.trim() || voice) || !(pos || landmark.trim())}>
-        {busy ? 'Sending…' : 'Send report'}
-      </button>
+      {choices ? (
+        <fieldset className="choices">
+          <legend>Which one? Tap it to send</legend>
+          {choices.map((c) => (
+            <button type="button" key={`${c.lat},${c.lon}`} disabled={busy}
+              onClick={() => send({ lat: c.lat, lon: c.lon, landmark: landmark.trim(), landmark_match: c.name })}>
+              <strong>{c.name}</strong>{c.area && <span className="muted">{c.area}</span>}
+            </button>
+          ))}
+          <p className="hint">Not listed? Add the area to the landmark above.</p>
+        </fieldset>
+      ) : (
+        <button className="primary" disabled={busy || !(text.trim() || voice) || !(pos || landmark.trim())}>
+          {busy ? (landmark.trim() ? 'Finding the place…' : 'Sending…') : 'Send report'}
+        </button>
+      )}
       {err && <p role="alert" className="error">{err}</p>}
     </form>
   )
@@ -180,6 +208,33 @@ function Who({ c }) {
       {(c.flags || []).map((f) => <li key={f} className={['sick', 'injured'].includes(f) ? 'flag hot' : 'flag'}>{f}</li>)}
       {c.min_temp_c != null && <li className="temp">{Math.round(c.min_temp_c)}°C tonight</li>}
     </ul>
+  )
+}
+
+// every state change is logged server-side (D-25); staff can open the trail for a case
+function History({ caseId }) {
+  const [rows, setRows] = useState(null)
+  const [open, setOpen] = useState(false)
+  const toggle = () => {
+    if (!open) api(`/cases/${caseId}`).then((c) => setRows(c.history), (e) => setRows([{ at: '', to: e.message }]))
+    setOpen(!open)
+  }
+  return (
+    <>
+      <button className="link" onClick={toggle} aria-expanded={open}>{open ? 'Hide history' : 'History'}</button>
+      {open && (
+        <ol className="history">
+          {(rows || []).map((e, i) => (
+            <li key={i}>
+              <span className="muted">{e.at && new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>{' '}
+              {e.to.replaceAll('_', ' ')}{e.actor && <span className="muted"> by {e.actor.replace('public:', '')}</span>}
+              {e.reason && <span className="muted">: {e.reason}</span>}
+            </li>
+          ))}
+          {!rows && <li className="muted">Loading…</li>}
+        </ol>
+      )}
+    </>
   )
 }
 
@@ -215,6 +270,7 @@ function CaseCard({ c, actions }) {
         <p className="muted">Maybe the same people as {c.duplicate_of.map(short).join(', ')}</p>
       )}
       <div className="actions">{actions(c)}</div>
+      <History caseId={c.case_id} />
     </li>
   )
 }

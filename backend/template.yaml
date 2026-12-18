@@ -73,6 +73,7 @@ Resources:
         "POST /agent": {ThrottlingRateLimit: 0.2, ThrottlingBurstLimit: 3}
         "POST /reports": {ThrottlingRateLimit: 0.1, ThrottlingBurstLimit: 2}
         "POST /cases": {ThrottlingRateLimit: 1, ThrottlingBurstLimit: 5}
+        "GET /places": {ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5}
       Auth:
         DefaultAuthorizer: Staff
         Authorizers:
@@ -111,7 +112,7 @@ Resources:
               Action: iam:PassRole
               Resource: !GetAtt SchedulerRole.Arn
             - Effect: Allow
-              Action: geo-places:Geocode
+              Action: [geo-places:Geocode, geo-places:SearchText]
               Resource: !Sub "arn:aws:geo-places:${AWS::Region}::provider/default"
             - Effect: Allow
               Action: geo-routes:CalculateRouteMatrix
@@ -123,6 +124,7 @@ Resources:
         Claim: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/claim"}}
         Transition: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/transition"}}
         Shelters: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /shelters, Auth: {Authorizer: NONE}}}  # public: spotters
+        Places: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /places, Auth: {Authorizer: NONE}}}  # public: spotters pick a landmark
         Uploads: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /uploads, Auth: {Authorizer: NONE}}}  # public: spotters
         Destination: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/destination"}}
         Route: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/crews/{crew}/route"}}

@@ -1,0 +1,71 @@
+"""Picking a landmark: the spotter chooses from Delhi matches instead of trusting the top guess (D-45)."""
+import importlib
+import json
+import os
+import sys
+import unittest
+
+from moto import mock_aws
+
+sys.path.insert(0, "backend")
+from shared import geo  # noqa: E402
+
+
+class FakePlaces:
+    def __init__(self, items):
+        self.items, self.calls = items, []
+
+    def search_text(self, **kw):
+        self.calls.append(kw)
+        return {"ResultItems": self.items}
+
+
+def item(title, district, lon, lat, sub=None):
+    return {"Title": title, "Position": [lon, lat], "Address": {"District": district, "SubDistrict": sub}}
+
+
+class PlacesTest(unittest.TestCase):
+    def test_lists_matches_with_their_area_and_drops_ones_outside_delhi(self):
+        p = FakePlaces([item("Hanuman Mandir", "Vishnu Garden", 77.0985, 28.6528, "Block B1"),
+                        item("Hanuman Mandir", "Rajouri Garden", 77.1135, 28.6400),
+                        item("Hanuman Mandir", "Indore", 75.86, 22.72)])
+        got = geo.places(p, "Hanuman Mandir")
+        self.assertEqual(got, [
+            {"name": "Hanuman Mandir", "area": "Vishnu Garden, Block B1", "lat": 28.6528, "lon": 77.0985},
+            {"name": "Hanuman Mandir", "area": "Rajouri Garden", "lat": 28.64, "lon": 77.1135},
+        ])
+        self.assertEqual(p.calls[0]["Filter"]["BoundingBox"], [76.83, 28.40, 77.35, 28.89])
+
+    def test_a_place_that_is_a_whole_area_does_not_repeat_its_name(self):
+        got = geo.places(FakePlaces([item("Jama Masjid, Delhi, India", "Jama Masjid", 77.2349, 28.6461)]), "Jama Masjid")
+        self.assertEqual(got[0]["area"], "")
+
+
+@mock_aws
+class ReportWithPickedPlaceTest(unittest.TestCase):
+    def setUp(self):
+        os.environ.update(DATA_BUCKET="rro-data", AWS_DEFAULT_REGION="ap-southeast-2", ENRICH_FUNCTION="x")
+        sys.path[:0] = ["backend", "backend/functions/api"]
+        sys.modules.pop("app", None)
+        self.app = importlib.import_module("app")
+
+    def tearDown(self):
+        del sys.path[:2]
+
+    def test_picked_place_keeps_its_point_and_names(self):
+        r = self.app._report({"lat": 28.6461, "lon": 77.2349, "text": "t", "landmark": "Jama Masjid",
+                              "landmark_match": "Jama Masjid, Delhi, India"})
+        self.assertEqual((r["lat"], r["lon"], r["location_source"]), (28.6461, 77.2349, "landmark"))
+        self.assertEqual((r["landmark"], r["landmark_match"]), ("Jama Masjid", "Jama Masjid, Delhi, India"))
+
+    def test_places_route_is_public_and_needs_a_query(self):
+        self.app.PLACES = FakePlaces([item("Nizamuddin Station", "Nizamuddin", 77.2552, 28.5902)])
+        r = self.app.handler({"routeKey": "GET /places", "queryStringParameters": {"q": "Nizamuddin station"}}, None)
+        self.assertEqual(r["statusCode"], 200)
+        self.assertEqual(json.loads(r["body"])[0]["name"], "Nizamuddin Station")
+        r = self.app.handler({"routeKey": "GET /places", "queryStringParameters": {"q": " "}}, None)
+        self.assertEqual(r["statusCode"], 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -78,8 +78,8 @@ Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backen
 - **Caretakers:** a caretaker picks their shelter on the phone to filter the list, but the API lets any caretaker confirm any case.
 - **Spotter reports are public** (no login, by design: anyone can report). The API is throttled (5 requests/s); there is no other abuse filter, and the coordinator cancels false reports.
 - **Shelter beds** come from DUSIB's daily public report, so spare-bed counts can be a day old. The date is shown next to every count.
-- **Landmarks can resolve to the wrong place.** "Jama Masjid" alone matched a different mosque about 10 km away; "Jama Masjid, Chandni Chowk" matched correctly. The matched place is shown to the spotter after sending and on the van's card, so a person can catch it; GPS avoids it.
-- **Paid AI routes are rate-limited** for the public demo logins: assistant 1 call per 5 s, morning report 1 per 10 s, new reports 1 per second.
+- **Typed landmarks are picked, not guessed.** One name can match many places (five "Hanuman Mandir" in five areas; "Jama Masjid" once geocoded to a mosque 10 km away). The spotter now chooses from up to 5 Delhi matches, each shown with its area. Loose text still lists loosely matching places, so the choice relies on the spotter reading the areas.
+- **Paid AI routes are rate-limited** for the public demo logins: assistant 1 call per 5 s, morning report 1 per 10 s, new reports 1 per second, place lookups 2 per second.
 - **Morning report** is shown in the app only; email (SES) is not built.
 - **Intake accuracy:** being measured on 40 scripted notes recorded in the team's own voices (`eval/`). Until that number is in, we claim only that the pipeline works end to end.
 

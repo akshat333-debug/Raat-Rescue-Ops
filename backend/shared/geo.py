@@ -17,3 +17,20 @@ def geocode(places, name, min_score=0.0):
         if in_delhi(lat, lon):
             return lat, lon, items[0].get("Title", "")
     return None
+
+
+def places(client, text, n=5):
+    """Up to n places in Delhi matching a typed landmark, each with its area, for the spotter to pick from.
+    Geocode returns one guess and "Jama Masjid" alone came back as a different mosque 10 km away (D-44);
+    search_text lists the candidates instead."""
+    r = client.search_text(QueryText=text, MaxResults=n,
+                           Filter={"BoundingBox": [DELHI[2], DELHI[0], DELHI[3], DELHI[1]], "IncludeCountries": ["IND"]})
+    out = []
+    for i in r.get("ResultItems", []):
+        lon, lat = i["Position"]
+        if not in_delhi(lat, lon):
+            continue
+        a = i.get("Address", {})
+        area = [x for x in (a.get("District"), a.get("SubDistrict")) if x and x not in i.get("Title", "")]
+        out.append({"name": i.get("Title", ""), "area": ", ".join(area), "lat": lat, "lon": lon})
+    return out

@@ -74,6 +74,11 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .sent .primary { margin-top: 1rem; width: 100%; }
 .error { color: #ff8a87; }
 
+.choices { margin-top: 1rem; display: grid; gap: .5rem; }
+.choices legend { font-weight: 600; margin-bottom: .5rem; }
+.choices button { flex-direction: column; align-items: flex-start; text-align: left; width: 100%; padding: .6rem .9rem; }
+.choices button span { font-weight: 400; font-size: .88rem; }
+
 /* case cards: priority shows on the left edge */
 .cases { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .75rem; }
 .case { background: var(--surface); border-radius: .9rem; padding: .9rem 1rem 1rem; border-left: 4px solid var(--line); }
@@ -98,6 +103,8 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .reason legend { font-weight: 600; padding: 0; margin-bottom: .4rem; float: left; width: 100%; }
 .check { display: flex; align-items: center; gap: .5rem; font-weight: 400; margin: .5rem 0 0; }
 .check input { width: 1.2rem; height: 1.2rem; }
+.case > .link { margin-top: .6rem; font-size: .88rem; }
+.history { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .88rem; }
 .empty { color: var(--mist); text-align: center; padding: 2.5rem 1rem; border: 1px dashed var(--line); border-radius: .9rem; }
 
 /* the progress rail: the case walks under the streetlamps; the lit one is where it is now */
@@ -137,4 +144,5 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .login h2 { font-size: 1.3rem; }
 .demo { margin-top: 2.5rem; color: #6f7a96; font-size: .82rem; text-align: center; }
 
+@media (max-width: 420px) { h1 { font-size: 1.3rem; } .who { font-size: .82rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

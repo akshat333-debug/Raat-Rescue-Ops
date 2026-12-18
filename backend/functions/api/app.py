@@ -108,7 +108,11 @@ def _report(body):
         raise ValueError("lat and lon must be numbers")
     if not geo.in_delhi(lat, lon):  # also rejects NaN; shelters and routing cover Delhi only
         raise ValueError("your location is outside Delhi; type the nearest landmark instead")
-    return {"lat": float(lat), "lon": float(lon), "text": text, "location_source": "gps"}
+    out = {"lat": float(lat), "lon": float(lon), "text": text, "location_source": "gps"}
+    named = {k: body.get(k) for k in ("landmark", "landmark_match")}
+    if all(isinstance(v, str) and v.strip() and len(v) <= 200 for v in named.values()):  # a place picked from GET /places
+        out.update({k: v.strip() for k, v in named.items()}, location_source="landmark")
+    return out
 
 
 def _upload(body):
@@ -265,6 +269,11 @@ def handler(event, context):
             return _resp(200, {"text": text, "mp3_base64": base64.b64encode(mp3).decode()})
         if route == "POST /uploads":
             return _resp(200, _upload(body))
+        if route == "GET /places":  # public: spotters pick their landmark before sending
+            q = ((event.get("queryStringParameters") or {}).get("q") or "").strip()
+            if not q or len(q) > 200:
+                raise ValueError("q must be 1 to 200 chars")
+            return _resp(200, geo.places(PLACES, q))
         if route == "GET /shelters":
             return _resp(200, _shelters())
         if route in ("GET /cases", "GET /cases/{id}"):
