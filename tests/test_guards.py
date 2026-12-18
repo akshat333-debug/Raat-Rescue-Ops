@@ -73,12 +73,21 @@ class GuardsTest(unittest.TestCase):
         self.assertEqual(deliver(), 200)
 
     def test_top_up_keeps_two_staged_cases_waiting(self):
-        self.assertEqual(self.app.handler({}, None), {"added": 2})
-        self.assertEqual(self.app.handler({}, None), {"added": 0})
+        self.assertEqual(self.app.handler({}, None), {"added": 2, "retired": 0})
+        self.assertEqual(self.app.handler({}, None), {"added": 0, "retired": 0})
         waiting = [c for c in self.app.S.list_open() if c["text"].startswith("DEMO staged")]
         self.app.S.transition(waiting[0]["case_id"], "cancelled", actor="coord-1")
-        self.assertEqual(self.app.handler({}, None), {"added": 1})
+        self.assertEqual(self.app.handler({}, None), {"added": 1, "retired": 0})
         self.assertEqual(len(self.lam.calls), 3)  # each new case goes to enrichment
+
+    def test_top_up_replaces_its_own_stale_cases_only(self):
+        self.app.handler({}, None)
+        judge = self.app.S.create_case({"lat": 28.6, "lon": 77.2, "text": "DEMO staged: judge"}, actor="spotter")
+        self.app.DEMO_MAX_AGE_S = -1  # every case counts as stale
+        self.assertEqual(self.app.handler({}, None), {"added": 2, "retired": 2})
+        open_ids = {c["case_id"] for c in self.app.S.list_open()}
+        self.assertIn(judge["case_id"], open_ids)  # a judge's own report is never retired
+        self.assertEqual(len(open_ids), 3)
 
     def test_mild_night_refusal_says_why_there_is_no_recheck(self):
         S = self.app.S

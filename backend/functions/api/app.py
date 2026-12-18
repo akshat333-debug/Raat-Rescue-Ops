@@ -46,6 +46,7 @@ KEY_RE = re.compile(r"^uploads/(photo|audio)/[0-9a-f]{32}\.[a-z0-9]{3,4}$")
 MAX_TEXT = 1000
 USER_RE = re.compile(r"^[A-Za-z0-9_.@-]{1,64}$")
 DEMO_WAITING = 2  # staged cases kept waiting for a van (D-48)
+DEMO_MAX_AGE_S = 2 * 3600  # older staged cases are retired and re-posted, so the board never shows a 20-hour wait (D-50)
 
 
 def _resp(code, body):
@@ -203,12 +204,17 @@ def _pick(case, start=None):
     return {"destination": pick(primary), "backup": pick(backup)}
 
 
+def _chosen(pick):
+    d = pick.get("destination")
+    return f"shelter chosen: {d['name']} (no. {d['shelter_id']})" if d else "no shelter with a road time found"
+
+
 def _destination(cid, actor):
     case = S.get_case(cid)
     if case is None:
         return None
     out = _pick(case)
-    S.enrich(cid, out, actor=actor)
+    S.enrich(cid, out, actor=actor, note=_chosen(out))
     return out
 
 
@@ -223,7 +229,7 @@ def _reroute(cid, reason):
         nxt = _pick({**case, "denied_shelters": denied}, start=dest and (dest["lat"], dest["lon"]))
     except ValueError:
         nxt = {"destination": None, "backup": None}
-    S.enrich(cid, {"denied_shelters": denied, **nxt}, actor="rules")
+    S.enrich(cid, {"denied_shelters": denied, **nxt}, actor="rules", note=_chosen(nxt))
     return S.transition(cid, "rerouted", actor="rules") if nxt["destination"] else S.get_case(cid)
 
 
@@ -249,7 +255,8 @@ def _after_refusal(cid, blanket):
     when = rules.recheck_at(t, datetime.now(timezone.utc))
     note = (f"Re-check at {when.astimezone(IST).strftime('%H:%M')} IST" if when else
             f"No re-check: tonight's low {t:.1f}°C is not below {rules.RECHECK_BELOW_C}°C")
-    case = S.enrich(cid, {"blanket_given": bool(blanket), "recheck_note": note}, actor="rules")
+    case = S.enrich(cid, {"blanket_given": bool(blanket), "recheck_note": note}, actor="rules",
+                    note="blanket given" if blanket else "refusal noted")
     if when is None:
         return case
     SCHEDULER.create_schedule(
@@ -264,7 +271,15 @@ def _after_refusal(cid, blanket):
 
 def _top_up():
     """Scheduled: keep DEMO_WAITING staged cases waiting, so a judge always finds work even after others
-    took or closed them. Goes through the same report path as a spotter (real geocode and triage)."""
+    took or closed them. Goes through the same report path as a spotter (real geocode and triage).
+    Its own cases left waiting longer than DEMO_MAX_AGE_S are cancelled first; nobody else's case is touched."""
+    now = datetime.now(timezone.utc)
+    retired = 0
+    for c in S.list_open():
+        if (c.get("created_by") == "demo-seed" and c["state"] in store.CLAIMABLE
+                and (now - datetime.fromisoformat(c["created_at"])).total_seconds() > DEMO_MAX_AGE_S):
+            S.transition(c["case_id"], "cancelled", actor="demo-seed", reason="staged case refreshed")
+            retired += 1
     waiting = {c.get("text") for c in S.list_open() if c["state"] in store.CLAIMABLE}
     missing = [(t, lm) for t, lm in demo.CASES if t not in waiting]
     added = 0
@@ -273,7 +288,7 @@ def _top_up():
         LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
                       Payload=json.dumps({"case_id": case["case_id"]}).encode())
         added += 1
-    return {"added": added}
+    return {"added": added, "retired": retired}
 
 
 def handler(event, context):

@@ -33,6 +33,7 @@ function useCases() {
   const [cases, setCases] = useState([])
   const [error, setError] = useState('')
   const [toasts, setToasts] = useState([])
+  const [loaded, setLoaded] = useState(false)
   const seen = useRef(null) // case_id -> state at the last poll; null before the first load
   const reload = useCallback(() => {
     api('/cases').then((c) => {
@@ -50,6 +51,7 @@ function useCases() {
         }
       }
       setCases(c)
+      setLoaded(true)
       setError('')
     }, (e) => setError(e.message))
   }, [])
@@ -61,7 +63,7 @@ function useCases() {
     document.addEventListener('visibilitychange', tick)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [reload])
-  return { cases, error, setError, reload, toasts }
+  return { cases, loaded, error, setError, reload, toasts }
 }
 
 function Toasts({ items }) {
@@ -99,8 +101,12 @@ function Track({ id, onDone }) {
       <h2>{state === 'delivered' ? 'Safe tonight' : 'Reported'} <span className="muted">{short(id)}</span></h2>
       <Rail key={state} state={state} />
       <p className="track">{TRACK_TEXT[state]?.(t?.shelter)}</p>
-      {!['delivered', 'cancelled', 'duplicate'].includes(state) && <p className="hint live-dot">Live: this page updates by itself.</p>}
-      <p className="muted">Stay nearby only if it is safe. If the person is injured or unconscious, call <a href="tel:112">112</a>.</p>
+      {!['delivered', 'cancelled', 'duplicate'].includes(state) && (
+        <>
+          <p className="hint live-dot">Live: this page updates by itself.</p>
+          <p className="muted">Stay nearby only if it is safe. If the person is injured or unconscious, call <a href="tel:112">112</a>.</p>
+        </>
+      )}
       <button className="primary" onClick={onDone}>Report someone else</button>
     </section>
   )
@@ -336,7 +342,8 @@ function History({ caseId }) {
   const [rows, setRows] = useState(null)
   const [open, setOpen] = useState(false)
   const toggle = () => {
-    if (!open) api(`/cases/${caseId}`).then((c) => setRows(c.history), (e) => setRows([{ at: '', to: e.message }]))
+    if (!open) api(`/cases/${caseId}`).then((c) => setRows([{ at: c.created_at, to: 'reported', actor: c.created_by }, ...c.history]),
+      (e) => setRows([{ at: '', to: e.message }]))
     setOpen(!open)
   }
   return (
@@ -375,12 +382,12 @@ function CaseCard({ c, actions, onFocus }) {
       {c.state === 'refused' && c.recheck_note && <p className="muted">{c.recheck_note}</p>}
       {c.destination && (
         <div className="dest">
-          <p>Going to <strong>{c.destination.name}</strong></p>
+          <p>Going to <strong>{c.destination.name}</strong> <span className="muted">DUSIB no. {c.destination.shelter_id}</span></p>
           <p className="muted">
-            {c.destination.road_minutes} min by road, {c.destination.spare_beds ?? 'unknown'} spare beds
+            {Math.round(c.destination.road_minutes)} min by road, {c.destination.spare_beds ?? 'unknown'} spare beds
             {c.destination.night_date && ` (count of ${c.destination.night_date})`}
           </p>
-          {c.backup && <p className="muted">Backup: {c.backup.name}, {c.backup.road_minutes} min</p>}
+          {c.backup && <p className="muted">Backup: {c.backup.name} (no. {c.backup.shelter_id}), {Math.round(c.backup.road_minutes)} min</p>}
         </div>
       )}
       {c.denied_shelters?.length > 0 && (
@@ -546,14 +553,14 @@ function Login({ onUser, role }) {
 
 // a caretaker works for the one shelter the control room assigned them to (checked by the API too);
 // the control room picks any shelter here to see its incoming list, and can assign a caretaker to it
-function MyShelter({ value, onChange, assign }) {
+function MyShelter({ value, onChange, assign, busy = [] }) {
   const [shelters, setShelters] = useState([])
   const [who, setWho] = useState('caretaker-1')
   const [msg, setMsg] = useState('')
   useEffect(() => { api('/shelters').then((l) => setShelters(l.sort((a, b) => a.name.localeCompare(b.name))), () => {}) }, [])
   const name = shelters.find((s) => s.shelter_id === value)?.name
   if (!assign)
-    return <p className="bar">{value ? <span>My shelter: <strong>{name || value}</strong></span>
+    return <p className="bar">{value ? <span>My shelter: <strong>{name || value}</strong> <span className="muted">DUSIB no. {value}</span></span>
       : <span>No shelter assigned to you yet. Ask the control room to assign one.</span>}</p>
   const send = () => api(`/staff/${encodeURIComponent(who)}/shelter`, { method: 'POST', body: { shelter_id: value } })
     .then(() => setMsg(`${who} now works for ${name}`), (e) => setMsg(e.message))
@@ -562,7 +569,14 @@ function MyShelter({ value, onChange, assign }) {
       <label htmlFor="myshelter">Shelter</label>
       <select id="myshelter" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">All shelters</option>
-        {shelters.map((s) => <option key={s.shelter_id} value={s.shelter_id}>{s.name} ({s.shelter_id})</option>)}
+        {busy.length > 0 && (
+          <optgroup label="People heading there now">
+            {shelters.filter((s) => busy.includes(s.shelter_id)).map((s) => <option key={s.shelter_id} value={s.shelter_id}>{s.name} ({s.shelter_id})</option>)}
+          </optgroup>
+        )}
+        <optgroup label="All DUSIB shelters">
+          {shelters.map((s) => <option key={s.shelter_id} value={s.shelter_id}>{s.name} ({s.shelter_id})</option>)}
+        </optgroup>
       </select>
       {value && (
         <p className="bar">
@@ -576,7 +590,7 @@ function MyShelter({ value, onChange, assign }) {
 }
 
 function Board({ role, user }) {
-  const { cases, error, setError, reload, toasts } = useCases()
+  const { cases, loaded, error, setError, reload, toasts } = useCases()
   const crew = user.name
   const act = (path, body) => api(path, { method: 'POST', body })
     .then(reload, (e) => setError(e.message))
@@ -638,7 +652,7 @@ function Board({ role, user }) {
       )
     return null
   }
-  const empty = role === 'caretaker' && mine ? 'Nobody is heading to your shelter right now.'
+  const empty = !loaded ? 'Loading cases…' : role === 'caretaker' && mine ? 'Nobody is heading to your shelter right now.'
     : role === 'crew' ? 'No open cases. New reports appear here within seconds.' : 'No open cases right now.'
   return (
     <>
@@ -651,22 +665,23 @@ function Board({ role, user }) {
       {role === 'crew' && route && (
         <ol className="route" aria-label={`Pickup order, ${route.minutes} min by road`}>
           {route.order.length ? route.order.map((id) => <li key={id}>{short(id)}</li>) : <li>No cases taken yet</li>}
-          {route.order.length > 0 && <li className="muted">{route.minutes} min by road</li>}
+          {route.order.length > 0 && <li className="muted">{Math.round(route.minutes)} min by road</li>}
         </ol>
       )}
       {role === 'crew' && route?.left_for_another_van.length > 0 && (
         <p className="side">Over 6 seats, leave for another van: {route.left_for_another_van.map(short).join(', ')}</p>
       )}
-      {role === 'caretaker' && <MyShelter value={mine} onChange={pickShelter} assign={isCoord} />}
+      {role === 'caretaker' && <MyShelter value={mine} onChange={pickShelter} assign={isCoord}
+        busy={[...new Set(cases.map((c) => c.destination?.shelter_id).filter(Boolean))]} />}
       {role === 'caretaker' && mine && (
         <p className="bar">
           <span><strong>{incoming.length}</strong> incoming</span>
-          {incoming.length > 0 && <span className="muted">nearest pickup {Math.min(...incoming.map((c) => c.destination.road_minutes))} min by road</span>}
+          {incoming.length > 0 && <span className="muted">nearest pickup {Math.round(Math.min(...incoming.map((c) => c.destination.road_minutes)))} min by road</span>}
         </p>
       )}
       <Toasts items={toasts} />
       {error && <p role="alert" className="error">{error}</p>}
-      {role === 'coordinator' && <><Stats cases={cases} /><Assistant act={act} /><MorningReport /></>}
+      {role === 'coordinator' && <>{loaded && <Stats cases={cases} />}<Assistant act={act} /><MorningReport /></>}
       {role === 'crew' ? (() => {
         const mineNow = cases.filter((c) => c.crew_id === crew && !['reported', 'triaged'].includes(c.state))
         const waiting = cases.filter((c) => ['reported', 'triaged'].includes(c.state))

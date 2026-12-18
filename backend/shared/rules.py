@@ -73,7 +73,7 @@ def suitable_purposes(person):
 def pick_destination(person, shelters, road_minutes, today):
     """(primary shelter_id, backup shelter_id or None). Ranks suitable shelters that have a road time by:
     fresh count with enough beds, then unknown/stale count, then fresh but too few beds; then preference tier;
-    then road minutes. Plain code only (D-18)."""
+    then road minutes; then more spare beds. Plain code only (D-18)."""
     count = person.get("count") or 1
     tiers = suitable_purposes(person)
     day = date.fromisoformat(today)
@@ -86,9 +86,9 @@ def pick_destination(person, shelters, road_minutes, today):
         spare, night = s.get("spare_beds"), s.get("night_date")
         fresh = spare is not None and night and (day - date.fromisoformat(night)).days <= STALE_DAYS
         space = 1 if not fresh else (0 if spare >= count else 2)
-        ranked.append((space, tier, road_minutes[sid], sid))
+        ranked.append((space, tier, road_minutes[sid], -(spare or 0), sid))
     ranked.sort()
-    ids = [r[3] for r in ranked]
+    ids = [r[-1] for r in ranked]
     return (ids[0] if ids else None), (ids[1] if len(ids) > 1 else None)
 
 

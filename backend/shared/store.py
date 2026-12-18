@@ -102,7 +102,7 @@ class CaseStore:
         # condition on the state we just read, so a concurrent change raises Conflict
         return self._move(case_id, (case["state"],), to_state, actor, reason=reason)
 
-    def enrich(self, case_id, fields, actor, tries=3):
+    def enrich(self, case_id, fields, actor, tries=3, note="enriched"):
         """Add extracted/derived fields. A reported case becomes triaged; any other state is kept
         (a crew may have claimed it already). Retries if a crew wrote in between."""
         fields = {k: v for k, v in fields.items() if k not in PROTECTED}
@@ -113,7 +113,7 @@ class CaseStore:
             at = now()
             to = "triaged" if case["state"] == "reported" else case["state"]
             case.update({**fields, "state": to, "updated_at": at})
-            case["events"].append({"at": at, "to": to if to == "triaged" else "enriched",
+            case["events"].append({"at": at, "to": to if to == "triaged" else note,
                                    "from": "reported" if to == "triaged" else to, "actor": actor})
             try:
                 self._write(case, IfMatch=etag)

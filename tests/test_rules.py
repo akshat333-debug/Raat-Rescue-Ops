@@ -123,6 +123,13 @@ class DestinationTest(unittest.TestCase):
         got = self.pick(man, [shelter("gen"), shelter("rec", "Drug addicts")], {"gen": 2, "rec": 9})
         self.assertEqual(got, ("rec", "gen"))
 
+    def test_equal_road_time_prefers_more_spare_beds(self):
+        # DUSIB lists two "Sarai Kale Khan in Parking (Family)" shelters at one spot, with 2 and 16 beds free
+        woman = {"count": 1, "gender": "female", "age_group": "elderly", "flags": ["elderly"]}
+        got = self.pick(woman, [shelter("254", "Families", spare=2), shelter("255", "Families", spare=16)],
+                        {"254": 2.9, "255": 2.9})
+        self.assertEqual(got, ("255", "254"))
+
     def test_shelters_without_a_road_time_are_skipped(self):
         man = {"count": 1, "gender": "male", "age_group": "adult", "flags": []}
         self.assertEqual(self.pick(man, [shelter("A"), shelter("B")], {"A": 7}), ("A", None))
