@@ -82,6 +82,34 @@ class RolesTest(unittest.TestCase):
         self.assertEqual(self.call("POST /cases/{id}/claim", "c-1", "[coordinator]", self.cid, {"crew_id": "van-99"}), 400)
         self.assertEqual(self.call("POST /cases/{id}/claim", "c-1", "[coordinator]", self.cid, {"crew_id": "van-9"}), 200)
 
+    def vans(self, *names):
+        self.app.COGNITO = type("C", (), {"list_users_in_group": staticmethod(
+            lambda **k: {"Users": [{"Username": n} for n in names]})})()
+
+    def test_control_room_sees_each_van_and_its_load(self):
+        self.vans("van-7", "van-9")
+        self.call("POST /cases/{id}/claim", "c-1", "[coordinator]", self.cid, {"crew_id": "van-9"})
+        r = self.app.handler(ev("GET /vans", "c-1", "[coordinator]"), None)
+        self.assertEqual(json.loads(r["body"]), [{"van": "van-7", "cases": 0}, {"van": "van-9", "cases": 1}])
+        self.assertEqual(self.call("GET /vans", "van-7", "[crew]"), 403)
+
+    def test_control_room_cannot_take_a_case_as_if_it_were_a_van(self):
+        self.vans("van-7")
+        self.assertEqual(self.call("POST /cases/{id}/claim", "c-1", "[coordinator]", self.cid, {"crew_id": "c-1"}), 400)
+
+    def test_a_report_sent_again_after_a_dropped_connection_is_made_once(self):
+        self.app.LAMBDA = type("L", (), {"invoke": staticmethod(lambda **k: None)})()
+        ref = "ab" * 16
+        e = lambda: {**ev("POST /cases", body={"lat": 28.5672, "lon": 77.21, "text": "x", "case_id": ref}),
+                     "requestContext": {"http": {"sourceIp": "203.0.113.5"}}}
+        codes = [self.app.handler(e(), None)["statusCode"] for _ in range(2)]
+        self.assertEqual(codes, [201, 200])
+        self.assertEqual(self.app.S.get_case(ref)["text"], "x")
+        self.assertTrue(self.app.quota.spend(self.app.S3, "rro-data", "ip-public_report-203.0.113.5",
+                                             limit=2))  # only one of the two was counted
+        bad = {**e(), "body": json.dumps({"lat": 28.5672, "lon": 77.21, "text": "x", "case_id": "../x"})}
+        self.assertEqual(self.app.handler(bad, None)["statusCode"], 400)
+
     def test_crew_claims_for_itself_whatever_the_body_says(self):
         self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid, {"crew_id": "van-9"})
         self.assertEqual(self.app.S.get_case(self.cid)["crew_id"], "van-7")

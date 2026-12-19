@@ -182,9 +182,11 @@ class CaseStore:
         An archived case is never written again, so its file time is when it closed."""
         return self._read_all(PREFIX) + self._read_all(ARCHIVE, since)
 
-    def create_case(self, report, actor):
+    def create_case(self, report, actor, case_id=None):
+        """`case_id`: a 32-hex id the reporter's phone chose, so a report re-sent after a dropped connection is
+        made once (a second write with the same id raises Conflict)."""
         at = now()
-        case = {**report, "case_id": uuid.uuid4().hex, "state": "reported",
+        case = {**report, "case_id": case_id or uuid.uuid4().hex, "state": "reported",
                 "created_at": at, "updated_at": at, "created_by": actor, "events": []}
         self._write(case, IfNoneMatch="*")
         return self._public(case)

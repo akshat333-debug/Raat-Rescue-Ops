@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import {
-  AlertTriangle, BedDouble, Bot, Camera, Check, ChevronRight, Clock, FileText, History as HistoryIcon, House,
+  AlertTriangle, BedDouble, Bot, Camera, Check, ChevronRight, Clock, CloudOff, FileText, History as HistoryIcon, House,
   Loader2, LocateFixed, LogOut, MapPin, Megaphone, MessageSquare, Mic, Navigation, Phone, RadioTower, Route, Send, ShieldCheck, Square,
   Thermometer, Truck, Volume2, X,
 } from 'lucide-react'
@@ -9,6 +9,7 @@ import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
 import { initialLang, Lang, said, STR, useT } from './i18n'
+import { drop, keep, offline, waiting } from './outbox'
 
 // the map library is most of the bundle: load it only on screens that show a map
 const LazyMap = lazy(() => import('./CaseMap'))
@@ -22,6 +23,7 @@ const ROLES = [
 ]
 // next step a crew can take from each state (rules live in backend/shared/store.py)
 const CREW_NEXT = { claimed: { to: 'en_route', label: 'On the way' }, en_route: { to: 'picked_up', label: 'Picked up' } }
+const VAN_BUSY = ['claimed', 'en_route', 'picked_up', 'rerouted'] // a van holding one of these is busy with it
 const GIVE_BACK_REASONS = ['van is full', 'van broke down', 'too far for us', 'other']
 const NOT_THERE_REASONS = ['nobody at the spot', 'someone else helped them', 'other']
 const REFUSAL_REASONS = ['afraid of theft', 'fights or safety at shelter', 'wants to stay with belongings', 'shelter was full before', 'other']
@@ -87,6 +89,23 @@ function useCases() {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [reload])
   return { cases, at, loaded, error, setError, reload, toasts }
+}
+
+// is the board live? polls run every 5 s; past 20 s without one the board says how old it is
+function Freshness({ at }) {
+  const [now, setNow] = useState(0)
+  useEffect(() => {
+    const i = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(i)
+  }, [])
+  const s = at && now ? Math.max(0, Math.round((now - at) / 1000)) : 0
+  const stale = s > 20
+  return (
+    <p className={stale ? 'fresh stale' : 'fresh'} role="status">
+      <span className="lamp-dot" aria-hidden="true" />
+      {stale ? `Connection lost: showing the board from ${s < 120 ? `${s} s` : `${Math.round(s / 60)} min`} ago` : 'Live'}
+    </p>
+  )
 }
 
 function Toasts({ items }) {
@@ -379,6 +398,20 @@ function Tonight() {
 
 const QUICK = ['elderly', 'child', 'woman', 'shivering', 'no blanket', 'sick', 'injured']
 
+// one report to the API: media first, then the case with the id the phone chose (safe to repeat)
+async function deliver(item) {
+  const media = {}
+  if (item.photo) Object.assign(media, item.tags, { photo_key: await upload('photo', item.photo) })
+  if (item.voice) media.audio_key = await upload('audio', item.voice)
+  await api('/cases', { method: 'POST', body: { ...item.body, ...media, case_id: item.case_id } })
+}
+
+function remember(setReports, item) {
+  const next = [{ id: item.case_id, at: item.at, what: item.what }, ...loadReports().filter((r) => r.id !== item.case_id)].slice(0, 10)
+  localStorage.setItem('rro-reports', JSON.stringify(next))
+  setReports(next)
+}
+
 function Spotter() {
   const [lang, setLang] = useState(initialLang)
   const T = STR[lang]
@@ -393,6 +426,32 @@ function Spotter() {
   const [reports, setReports] = useState(loadReports)
   const [err, setErr] = useState('')
   const [choices, setChoices] = useState(null) // Delhi places matching the typed landmark; the spotter picks one
+  const [queued, setQueued] = useState([]) // reports made with no signal, still on this phone
+  useEffect(() => { // send them whenever the phone is back online
+    let running = false
+    const flush = async () => {
+      if (running || !navigator.onLine) return
+      running = true
+      const items = await waiting()
+      setQueued(items)
+      for (const it of items) {
+        try {
+          await deliver(it)
+          remember(setReports, it)
+        } catch (e) {
+          if (offline(e) || e.status !== 400) break // try again later; a 400 will never succeed
+          setErr(said(T, e))
+        }
+        await drop(it.case_id)
+        setQueued((q) => q.filter((x) => x.case_id !== it.case_id))
+      }
+      running = false
+    }
+    flush()
+    addEventListener('online', flush)
+    const i = setInterval(flush, 30000)
+    return () => { removeEventListener('online', flush); clearInterval(i) }
+  }, [T])
   const preview = useMemo(() => photo && URL.createObjectURL(photo), [photo])
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview])
   useEffect(() => {
@@ -412,6 +471,7 @@ function Spotter() {
       if (!found.length) setErr(T.noPlace)
       setChoices(found.length ? found : null)
     } catch (e2) {
+      if (offline(e2)) return send({ landmark: landmark.trim() }) // no signal: the API places it when it arrives
       setErr(said(T, e2))
     }
     setBusy(false)
@@ -420,18 +480,19 @@ function Spotter() {
     setBusy(true)
     setErr('')
     try {
-      const media = {}
-      if (photo) {
-        media.photo_key = await upload('photo', await stripped(photo))
-        Object.assign(media, { photo_taken_at: tags.taken_at, photo_lat: tags.lat, photo_lon: tags.lon })
+      const item = { case_id: crypto.randomUUID().replaceAll('-', ''), at: new Date().toISOString(),
+        what: (text.trim() || landmark.trim()).slice(0, 40), body: { ...where, text, actor: 'spotter' }, voice,
+        photo: photo && await stripped(photo), tags: photo && { photo_taken_at: tags.taken_at, photo_lat: tags.lat, photo_lon: tags.lon } }
+      try {
+        await deliver(item)
+        remember(setReports, item)
+        localStorage.setItem('rro-track', item.case_id)
+        setDone(item.case_id)
+      } catch (e2) {
+        if (!offline(e2)) throw e2
+        await keep(item) // no signal: the phone keeps it and sends it itself (outbox effect above)
+        setQueued((q) => [...q, item])
       }
-      if (voice) media.audio_key = await upload('audio', voice)
-      const c = await api('/cases', { method: 'POST', body: { ...where, ...media, text, actor: 'spotter' } })
-      const next = [{ id: c.case_id, at: new Date().toISOString(), what: (text.trim() || landmark.trim()).slice(0, 40) }, ...reports].slice(0, 10)
-      localStorage.setItem('rro-reports', JSON.stringify(next))
-      setReports(next)
-      localStorage.setItem('rro-track', c.case_id)
-      setDone(c.case_id)
       setText('')
       setLandmark('')
       setPhoto(null)
@@ -455,6 +516,13 @@ function Spotter() {
         <h2>{T.title}</h2>
         <p>{T.lede}</p>
       </motion.div>
+      {queued.length > 0 && (
+        <section className="my-reports outbox" role="status" aria-label={T.queuedTitle}>
+          <h3><CloudOff size={16} /> {T.queuedTitle}</h3>
+          <p className="hint">{T.queuedNote}</p>
+          {queued.map((q) => <p key={q.case_id} className="mine"><strong>{q.what || '…'}</strong></p>)}
+        </section>
+      )}
       <MyReports reports={reports} onOpen={(id) => { localStorage.setItem('rro-track', id); setDone(id) }} />
       <Tonight />
       <NearShelters pos={pos} />
@@ -694,6 +762,32 @@ function WithReason({ label, reasons, blanket, onSend }) {
   )
 }
 
+// the control room sends a named van; each van shows how many cases it holds now (from the live board)
+function SendVan({ vans, cases, onSend }) {
+  const [open, setOpen] = useState(false)
+  const load = (v) => cases.filter((c) => c.crew_id === v && VAN_BUSY.includes(c.state)).length
+  const free = [...vans].sort((a, b) => load(a) - load(b))
+  const [van, setVan] = useState('')
+  if (!vans.length) return null
+  if (!open) return <button onClick={() => { setVan(free[0]); setOpen(true) }}><Truck size={16} /> Send a van</button>
+  return (
+    <motion.fieldset className="reason" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
+      <legend>Which van?</legend>
+      <div className="reasons" role="radiogroup" aria-label="Van">
+        {free.map((v) => (
+          <button type="button" key={v} role="radio" aria-checked={van === v} onClick={() => setVan(v)}>
+            {v} <small className="muted">{load(v) ? `${load(v)} on board or on the way` : 'free'}</small>
+          </button>
+        ))}
+      </div>
+      <div className="actions">
+        <button className="primary" onClick={() => { setOpen(false); onSend(van) }}>Send {van}</button>
+        <button onClick={() => setOpen(false)}>Back</button>
+      </div>
+    </motion.fieldset>
+  )
+}
+
 function Hear({ caseId, onError }) {
   const [busy, setBusy] = useState(false)
   function play() {
@@ -913,7 +1007,12 @@ function Board({ role, user }) {
   const shown = role === 'caretaker' && (mine || !isCoord) ? incoming : cases
   // claim, then let the rules pick a shelter and a backup on real road times
   const findShelter = (c) => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} })
-  const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: crew } }) // API ignores it for crews
+  const [vans, setVans] = useState([])
+  useEffect(() => {
+    if (role === 'coordinator') api('/vans').then((v) => setVans(v.map((x) => x.van)), (e) => setError(e.message))
+  }, [role, setError])
+  // a van takes it for itself; the control room names the van (the API checks it is a real van login)
+  const claim = (c, van = crew) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: van } })
     .then(() => findShelter(c).catch((e) => setError(`${e.message}: tap Find shelter to try again`)))
     .then(reload)
     // the card moves up to "Your cases": follow it
@@ -929,7 +1028,7 @@ function Board({ role, user }) {
   const actions = (c) => {
     if (role === 'crew') {
       if (['reported', 'triaged'].includes(c.state))
-        return <button className="primary" onClick={() => claim(c)}><Truck size={18} /> Take this case</button>
+        return user.groups.includes('crew') && <button className="primary" onClick={() => claim(c)}><Truck size={18} /> Take this case</button>
       if (c.crew_id === crew && ['picked_up', 'rerouted'].includes(c.state) && c.destination)
         return <a className="button primary" href={directions(c.destination)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions to {c.destination.name}</a>
       if (c.crew_id !== crew || !CREW_NEXT[c.state]) return null
@@ -967,6 +1066,7 @@ function Board({ role, user }) {
               Same as {short(c.duplicate_of[0])}
             </button>
           )}
+          <SendVan vans={vans} cases={cases} onSend={(v) => claim(c, v)} />
           <WithReason label="Not real: close" reasons={['not a real report', 'test or prank', 'other']} onSend={(b) => move(c, 'cancelled', b)} />
         </>
       )
@@ -984,6 +1084,7 @@ function Board({ role, user }) {
       <section className="sheet">
         <span className="grip" aria-hidden="true" />
         <Toasts items={toasts} />
+        {loaded && <Freshness at={at} />}
         {error && <p role="alert" className="error"><AlertTriangle size={16} /> {error} <button className="icon" aria-label="Dismiss" onClick={() => setError('')}><X size={16} /></button></p>}
 
         {role === 'crew' && (

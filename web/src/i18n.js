@@ -44,6 +44,7 @@ const en = {
     net: 'No connection. Check your internet and try again.',
     other: (m) => `Could not send: ${m}`,
   },
+  queuedTitle: 'Waiting for signal', queuedNote: 'Saved on this phone. It sends itself as soon as you are back online; keep this page open or reopen it.',
   withdrawDo: 'Close my report', back: 'Back', mine: 'Your reports', locale: 'en-IN',
 }
 
@@ -91,6 +92,7 @@ const hi = {
     net: 'इंटरनेट नहीं है। कनेक्शन देखकर फिर से कोशिश करें।',
     other: (m) => `भेजा नहीं जा सका (${m})`,
   },
+  queuedTitle: 'सिग्नल का इंतज़ार', queuedNote: 'इस फ़ोन पर सेव है। इंटरनेट आते ही अपने-आप चली जाएगी; यह पेज खुला रखें या फिर से खोलें।',
   withdrawDo: 'मेरी रिपोर्ट बंद करें', back: 'वापस', mine: 'आपकी रिपोर्टें', locale: 'hi-IN',
 }
 

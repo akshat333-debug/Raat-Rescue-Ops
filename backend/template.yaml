@@ -140,6 +140,7 @@ Resources:
         Route: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/crews/{crew}/route"}}
         Audio: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/cases/{id}/audio"}}
         Me: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /me}}
+        Vans: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /vans}}
         AssignShelter: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/staff/{user}/shelter"}}
         DemoTopUp:  # keeps 2 staged cases waiting so judges always find work (D-48)
           Type: ScheduleV2

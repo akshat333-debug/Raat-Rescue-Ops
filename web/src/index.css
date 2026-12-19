@@ -378,3 +378,9 @@ a.button:hover { border-color: var(--mist); }
 .beds-now { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: 100%; margin-top: .5rem; }
 .beds-now input { width: 6rem; } .beds-now p { width: 100%; margin: 0; }
 .bar:has(.beds-now) { flex-wrap: wrap; }
+
+/* board freshness: live, or how old the shown board is */
+.fresh { display: flex; align-items: center; gap: .4rem; margin: 0 0 .5rem; font-size: .8rem; color: var(--safe); }
+.fresh .lamp-dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+.fresh.stale { color: var(--lamp); }
+.outbox h3 { display: flex; align-items: center; gap: .4rem; color: var(--lamp); }

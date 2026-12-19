@@ -1,5 +1,5 @@
 """HTTP API for cases. Routes:
-POST /cases                      create (spotter report)
+POST /cases                      create (spotter report); optional "case_id" (32 hex, chosen by the phone) makes a re-send safe
 GET  /cases                      open cases
 GET  /cases/{id}                 one case + history
 POST /cases/{id}/claim           {"crew_id"}
@@ -15,10 +15,12 @@ POST /track/{id}/note            public: the reporter adds an update for the cre
 POST /shelters/{id}/beds         caretaker of that shelter: free beds now {"spare_beds"}; routing uses it tonight
 GET  /me                         who is signed in, and the shelter a caretaker is assigned to
 POST /staff/{user}/shelter       coordinator assigns a caretaker to a shelter {"shelter_id"}
+GET  /vans                       coordinator: van logins and how many cases each holds now
 (scheduled, no route)            keep a few staged demo cases waiting on the board
 """
 import base64
 import json
+from collections import Counter
 import math
 import os
 import re
@@ -83,6 +85,15 @@ def _spend_public(name, event):
     if not quota.spend(S3, BUCKET, f"ip-{name}-{ip}", limit=PER_IP[name]):
         raise OverQuota(name)
     _spend(name)
+
+
+VAN_HOLDS = ("claimed", "en_route", "picked_up", "rerouted")  # states in which a van is busy with a case
+
+
+def _vans():
+    """Van logins: members of the Cognito crew group."""
+    return {u["Username"] for u in COGNITO.list_users_in_group(UserPoolId=os.environ["USER_POOL_ID"],
+                                                              GroupName="crew")["Users"]}
 
 
 def _assigned(user):
@@ -359,13 +370,22 @@ def handler(event, context):
         actor = _actor(event, body)
         user, groups = _identity(event)
         if route == "POST /cases":
+            ref = body.get("case_id")  # chosen by the phone: a report re-sent after a dropped connection is made once
+            if ref is not None and not (isinstance(ref, str) and ID_RE.match(ref)):
+                raise ValueError("case_id must be 32 hex characters")
+            sent = ref and S.get_case(ref)
+            if sent:  # already made: answer as the first time did, without counting it again
+                return _resp(200, {"case_id": ref, "state": sent["state"]})
             by_landmark = body.get("lat") is None and body.get("lon") is None  # this path pays for a place lookup
             if by_landmark:
                 _spend_public("public_report", event)
             report = {**_report(body), **_media(body)}  # GPS reports: validate first, rejected ones cost no quota
             if not by_landmark:
                 _spend_public("public_report", event)
-            case = S.create_case(report, actor=actor)
+            try:
+                case = S.create_case(report, actor=actor, case_id=ref)
+            except store.Conflict:  # the same report raced in twice
+                return _resp(200, {"case_id": ref, "state": "reported"})
             LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
                           Payload=json.dumps({"case_id": case["case_id"]}).encode())
             return _resp(201, case)
@@ -450,6 +470,10 @@ def handler(event, context):
             S3.put_object(Bucket=BUCKET, Key=f"staff/{who}.json", ContentType="application/json",
                           Body=json.dumps({"shelter_id": sid, "by": user, "at": store.now()}).encode())
             return _resp(200, {"user": who, "shelter_id": sid})
+        if route == "GET /vans":  # the control room picks which van to send
+            _require(groups)
+            held = Counter(c.get("crew_id") for c in S.list_open() if c["state"] in VAN_HOLDS)
+            return _resp(200, [{"van": v, "cases": held[v]} for v in sorted(_vans())])
         if route in ("GET /cases", "GET /cases/{id}"):
             _require(groups, "crew", "caretaker")
         # a caretaker sees only the people heading to their own shelter; vans and the control room see all
@@ -467,8 +491,7 @@ def handler(event, context):
             crew = user if "coordinator" not in groups else body.get("crew_id")  # crews claim for themselves
             if not isinstance(crew, str) or not crew:
                 raise ValueError("crew_id required")
-            if crew != user and crew not in {u["Username"] for u in COGNITO.list_users_in_group(
-                    UserPoolId=os.environ["USER_POOL_ID"], GroupName="crew")["Users"]}:
+            if not ("crew" in groups and crew == user) and crew not in _vans():
                 raise ValueError(f"no van login called {crew[:40]}")
             return _resp(200, S.claim_case(cid, crew_id=crew[:64]))
         if route == "POST /cases/{id}/transition":
