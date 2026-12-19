@@ -39,6 +39,7 @@ LAMBDA = boto3.client("lambda")
 ROUTES = boto3.client("geo-routes")
 SCHEDULER = boto3.client("scheduler")
 POLLY = boto3.client("polly")
+COGNITO = boto3.client("cognito-idp")
 NEAREST = 8  # shelters sent to the route matrix after a straight-line pre-filter
 IST = timezone(timedelta(hours=5, minutes=30))
 UPLOAD_TYPES = {
@@ -72,7 +73,9 @@ def _spend(name):
         raise OverQuota(name)
 
 
-PER_IP = {"public_report": 20, "uploads": 40}  # one phone or script can't use up everyone's daily limit
+# one phone or script can't use up everyone's daily limit; high enough that phones sharing one mobile-carrier
+# address (CGNAT) in a busy area are not blocked
+PER_IP = {"public_report": 50, "uploads": 100}
 
 
 def _spend_public(name, event):
@@ -448,17 +451,25 @@ def handler(event, context):
                           Body=json.dumps({"shelter_id": sid, "by": user, "at": store.now()}).encode())
             return _resp(200, {"user": who, "shelter_id": sid})
         if route in ("GET /cases", "GET /cases/{id}"):
-            _require(groups, "crew", "caretaker", "spotter")
+            _require(groups, "crew", "caretaker")
+        # a caretaker sees only the people heading to their own shelter; vans and the control room see all
+        only = None if groups & {"crew", "coordinator"} else (_assigned(user) or "")  # "" = not assigned: nobody
+        heading = lambda c: only is None or (c.get("destination") or {}).get("shelter_id") == only
         if route == "GET /cases":
-            return _resp(200, [_with_urls(c) for c in S.list_open()])
+            return _resp(200, [_with_urls(c) for c in S.list_open() if heading(c)])
         if route == "GET /cases/{id}":
             case = S.get_case(cid)
+            if case and not heading(case):
+                raise Forbidden("only cases heading to your shelter")
             return _resp(200, {**_with_urls(case), "history": S.history(cid)}) if case else _resp(404, {"error": "not found"})
         if route == "POST /cases/{id}/claim":
             _require(groups, "crew")
             crew = user if "coordinator" not in groups else body.get("crew_id")  # crews claim for themselves
             if not isinstance(crew, str) or not crew:
                 raise ValueError("crew_id required")
+            if crew != user and crew not in {u["Username"] for u in COGNITO.list_users_in_group(
+                    UserPoolId=os.environ["USER_POOL_ID"], GroupName="crew")["Users"]}:
+                raise ValueError(f"no van login called {crew[:40]}")
             return _resp(200, S.claim_case(cid, crew_id=crew[:64]))
         if route == "POST /cases/{id}/transition":
             to, reason = str(body.get("to", "")), body.get("reason")

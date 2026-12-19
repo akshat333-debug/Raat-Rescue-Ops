@@ -28,7 +28,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
   | Shelter | `caretaker-1` | same |
   | Control room (sees every screen) | `coordinator-1` | same |
 
-  These are shared demo accounts on the live system, so you may see other judges' test cases. Every case is staged. Two staged cases are always waiting for a van: every 30 minutes the system tops them up if judges took or closed them. A caretaker can only act for the shelter the control room assigned them to: to try the Shelter screen on your own report, sign in as `coordinator-1`, open *Shelter*, pick the shelter the case is going to, and tap *Assign caretaker here* for `caretaker-1`. To keep the demo inside its $20 budget, paid AI and map calls have a daily cap (200 public reports and 400 photo or voice uploads in all, and 20 reports and 40 uploads from one network address; 1,000 place lookups, 150 assistant questions); past it the API answers "limit used up" until midnight IST. A full walk-through is in [`docs/demo-script.md`](docs/demo-script.md).
+  These are shared demo accounts on the live system, so you may see other judges' test cases. Every case is staged. Two staged cases are always waiting for a van: every 30 minutes the system tops them up if judges took or closed them. A caretaker can only act for the shelter the control room assigned them to: to try the Shelter screen on your own report, sign in as `coordinator-1`, open *Shelter*, pick the shelter the case is going to, and tap *Assign caretaker here* for `caretaker-1`. To keep the demo inside its $20 budget, paid AI and map calls have a daily cap (200 public reports and 400 photo or voice uploads in all, and 50 reports and 100 uploads from one network address; 1,000 place lookups, 150 assistant questions); past it the API answers "limit used up" until midnight IST. A full walk-through is in [`docs/demo-script.md`](docs/demo-script.md).
 
 ## Docs
 - [`project.md`](project.md): problem, evidence, product, architecture, evaluation plan
@@ -42,7 +42,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 - `backend/`: AWS SAM app (`template.yaml`), Python Lambdas in `functions/`, shared logic in `shared/`.
 - `web/`: React + Vite app with the four role screens.
 - `eval/`: intake extraction evaluation on real recorded voice notes (see `eval/README.md`).
-- `tests/`: unit tests (105, standard library `unittest` with `moto` for S3).
+- `tests/`: unit tests (107, standard library `unittest` with `moto` for S3).
 - `docs/`: architecture, demo and video scripts.
 - `data/`: parsed DUSIB shelter CSVs (names, capacity, nightly counts only).
 

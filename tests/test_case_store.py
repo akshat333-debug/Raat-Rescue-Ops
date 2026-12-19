@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import unittest
 
 import boto3
@@ -97,6 +98,12 @@ class CaseStoreTest(unittest.TestCase):
         self.assertEqual([c["case_id"] for c in self.s.all_cases()], [cid])
         with self.assertRaises(store.InvalidTransition):
             self.s.add_note(cid, "x", actor="public:x")
+
+    def test_morning_report_skips_archive_files_older_than_the_night(self):
+        old, live = self.report()["case_id"], self.report()["case_id"]
+        self.s.transition(old, "cancelled", actor="coordinator")
+        later = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+        self.assertEqual([c["case_id"] for c in self.s.all_cases(since=later)], [live])  # open cases always count
 
 
 if __name__ == "__main__":

@@ -99,7 +99,8 @@ def morning_report(now=None):
 
     now = now or datetime.now(IST)
     since = (now - timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)  # noon IST yesterday
-    counts = ops.night_counts(S.all_cases(), since.astimezone(timezone.utc).isoformat())
+    cut = since.astimezone(timezone.utc).isoformat()
+    counts = ops.night_counts(S.all_cases(since=cut), cut)
     text = str(Agent(model=_model(), system_prompt=REPORT_PROMPT, callback_handler=None)(facts(counts))).strip()
     report = {"night_of": since.date().isoformat(), "made_at": now.isoformat(), "counts": counts, "narrative": text}
     S3.put_object(Bucket=BUCKET, Key="reports/latest.json", Body=json.dumps(report).encode(), ContentType="application/json")

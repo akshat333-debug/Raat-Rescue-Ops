@@ -100,6 +100,7 @@ Resources:
           ENRICH_FUNCTION: !Ref EnrichFunction
           RECHECK_FUNCTION_ARN: !GetAtt RecheckFunction.Arn
           SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
+          USER_POOL_ID: !Ref UserPool  # a coordinator may hand a case only to a real van login
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
         - LambdaInvokePolicy: {FunctionName: !Ref EnrichFunction}
@@ -119,6 +120,9 @@ Resources:
             - Effect: Allow
               Action: geo-routes:CalculateRouteMatrix
               Resource: !Sub "arn:aws:geo-routes:${AWS::Region}::provider/default"
+            - Effect: Allow
+              Action: cognito-idp:ListUsersInGroup
+              Resource: !GetAtt UserPool.Arn
       Events:
         Create: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /cases, Auth: {Authorizer: NONE}}}  # public: spotters
         List: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /cases}}

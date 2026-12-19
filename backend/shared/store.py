@@ -163,11 +163,13 @@ class CaseStore:
         case, _ = self._read(case_id)
         return case["events"] if case else []
 
-    def _read_all(self, prefix):
-        """Every case under `prefix`, read in parallel (boto3 clients are thread-safe)."""
+    def _read_all(self, prefix, since=None):
+        """Every case under `prefix`, read in parallel (boto3 clients are thread-safe).
+        `since` (ISO time) skips files last written before it without opening them."""
+        cut = since and datetime.fromisoformat(since)
         ids = [obj["Key"][len(prefix):-len(".json")]
                for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix)
-               for obj in page.get("Contents", [])]
+               for obj in page.get("Contents", []) if not cut or obj["LastModified"] >= cut]
         with ThreadPoolExecutor(16) as pool:
             return [case for case, _ in pool.map(lambda i: self._read(i, (prefix,)), ids) if case]
 
@@ -175,9 +177,10 @@ class CaseStore:
         # shortcut: one GET per open case (closed ones are archived); fine for a few hundred open at once
         return [self._public(c) for c in self._read_all(PREFIX) if c["state"] not in CLOSED]
 
-    def all_cases(self):
-        """Every case, open and archived, with its event log (morning report, once a day)."""
-        return self._read_all(PREFIX) + self._read_all(ARCHIVE)
+    def all_cases(self, since=None):
+        """Every open case, plus archived ones closed at or after `since` (morning report, once a day).
+        An archived case is never written again, so its file time is when it closed."""
+        return self._read_all(PREFIX) + self._read_all(ARCHIVE, since)
 
     def create_case(self, report, actor):
         at = now()

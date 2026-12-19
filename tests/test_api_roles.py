@@ -22,7 +22,7 @@ def ev(route, user=None, groups="", cid=None, body=None):
 @mock_aws
 class RolesTest(unittest.TestCase):
     def setUp(self):
-        os.environ.update(DATA_BUCKET="rro-data", AWS_DEFAULT_REGION=REGION, ENRICH_FUNCTION="x")
+        os.environ.update(DATA_BUCKET="rro-data", AWS_DEFAULT_REGION=REGION, ENRICH_FUNCTION="x", USER_POOL_ID="pool")
         boto3.client("s3", region_name=REGION).create_bucket(
             Bucket="rro-data", CreateBucketConfiguration={"LocationConstraint": REGION})
         sys.path[:0] = ["backend", "backend/functions/api"]
@@ -41,8 +41,9 @@ class RolesTest(unittest.TestCase):
         e = lambda: {**ev("POST /cases", body={"lat": 28.5672, "lon": 77.21, "text": "x"}),
                      "requestContext": {"http": {"sourceIp": "203.0.113.9"}}}
         self.app.LAMBDA = type("L", (), {"invoke": staticmethod(lambda **k: None)})()
-        codes = [self.app.handler(e(), None)["statusCode"] for _ in range(21)]
-        self.assertEqual((codes[:20].count(201), codes[20]), (20, 429))
+        cap = self.app.PER_IP["public_report"]
+        codes = [self.app.handler(e(), None)["statusCode"] for _ in range(cap + 1)]
+        self.assertEqual((codes[:cap].count(201), codes[cap]), (cap, 429))
         bad = {**e(), "body": json.dumps({"lat": "x"})}
         self.assertEqual(self.app.handler(bad, None)["statusCode"], 400)  # rejected before any quota is spent
 
@@ -60,6 +61,26 @@ class RolesTest(unittest.TestCase):
     def test_board_needs_a_staff_login(self):
         self.assertEqual(self.call("GET /cases"), 403)
         self.assertEqual(self.call("GET /cases", "van-7", "[crew]"), 200)
+
+    def test_caretaker_sees_only_people_heading_to_their_shelter(self):
+        other = self.app.S.create_case({"lat": 28.6, "lon": 77.2, "text": "u"}, actor="public:y")["case_id"]
+        key = f"cases/{self.cid}.json"
+        case = json.loads(self.app.S3.get_object(Bucket="rro-data", Key=key)["Body"].read())
+        case["destination"] = {"shelter_id": "030", "name": "s"}
+        self.app.S3.put_object(Bucket="rro-data", Key=key, Body=json.dumps(case).encode())
+        self.app.S3.put_object(Bucket="rro-data", Key="staff/care-1.json", Body=json.dumps({"shelter_id": "030"}).encode())
+        seen = json.loads(self.app.handler(ev("GET /cases", "care-1", "[caretaker]"), None)["body"])
+        self.assertEqual([c["case_id"] for c in seen], [self.cid])
+        self.assertEqual(self.call("GET /cases/{id}", "care-1", "[caretaker]", self.cid), 200)
+        self.assertEqual(self.call("GET /cases/{id}", "care-1", "[caretaker]", other), 403)
+        self.assertEqual(self.call("GET /cases", "care-2", "[caretaker]"), 200)  # not assigned yet: sees nobody
+        self.assertEqual(self.call("GET /cases", "vol-1", "[spotter]"), 403)
+
+    def test_coordinator_can_only_hand_a_case_to_a_real_van(self):
+        self.app.COGNITO = type("C", (), {"list_users_in_group": staticmethod(
+            lambda **k: {"Users": [{"Username": "van-9"}]})})()
+        self.assertEqual(self.call("POST /cases/{id}/claim", "c-1", "[coordinator]", self.cid, {"crew_id": "van-99"}), 400)
+        self.assertEqual(self.call("POST /cases/{id}/claim", "c-1", "[coordinator]", self.cid, {"crew_id": "van-9"}), 200)
 
     def test_crew_claims_for_itself_whatever_the_body_says(self):
         self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid, {"crew_id": "van-9"})
