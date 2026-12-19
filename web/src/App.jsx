@@ -8,7 +8,7 @@ import {
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
-import { initialLang, Lang, STR, useT } from './i18n'
+import { initialLang, Lang, said, STR, useT } from './i18n'
 
 // the map library is most of the bundle: load it only on screens that show a map
 const LazyMap = lazy(() => import('./CaseMap'))
@@ -50,6 +50,7 @@ function useCases() {
   const [error, setError] = useState('')
   const [toasts, setToasts] = useState([])
   const [loaded, setLoaded] = useState(false)
+  const [at, setAt] = useState(0) // when the shown list was fetched
   const seen = useRef(null) // case_id -> state at the last poll; null before the first load
   const sent = useRef(0) // polls can overlap when the API is slow: an older answer must not replace a newer one
   const shown = useRef(0)
@@ -72,6 +73,7 @@ function useCases() {
         }
       }
       setCases(c)
+      setAt(Date.now())
       setLoaded(true)
       setError('')
     }, (e) => setError(e.message))
@@ -84,7 +86,7 @@ function useCases() {
     document.addEventListener('visibilitychange', tick)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [reload])
-  return { cases, loaded, error, setError, reload, toasts }
+  return { cases, at, loaded, error, setError, reload, toasts }
 }
 
 function Toasts({ items }) {
@@ -121,7 +123,7 @@ function Note({ id }) {
   const [msg, setMsg] = useState('')
   const send = (e) => {
     e.preventDefault()
-    api(`/track/${id}/note`, { method: 'POST', body: { text } }).then(() => { setText(''); setMsg(T.noteSent) }, (e2) => setMsg(e2.message))
+    api(`/track/${id}/note`, { method: 'POST', body: { text } }).then(() => { setText(''); setMsg(T.noteSent) }, (e2) => setMsg(said(T, e2)))
   }
   return (
     <form className="note" onSubmit={send}>
@@ -216,7 +218,7 @@ function Track({ id, onDone }) {
   const at = TRACK_AT.findIndex((s) => s.includes(state))
   const closed = ['delivered', 'cancelled', 'duplicate'].includes(state)
   const withdraw = () => api(`/track/${id}/withdraw`, { method: 'POST', body: { reason: STR.en.withdrawReasons[why] } })
-    .then(() => { setWhy(null); setT({ ...t, state: 'cancelled' }) }, (e) => { setWhy(null); setErr(e.message) })
+    .then(() => { setWhy(null); setT({ ...t, state: 'cancelled' }) }, (e) => { setWhy(null); setErr(said(T, e)) })
   return (
     <motion.section className={`tracker ${state}`} role="status" {...rise}>
       <header>
@@ -265,9 +267,9 @@ function Track({ id, onDone }) {
   )
 }
 
-function Stats({ cases }) {
+function Stats({ cases, at }) {
   const waiting = cases.filter((c) => ['reported', 'triaged'].includes(c.state))
-  const oldest = waiting.reduce((m, c) => Math.max(m, Date.now() - new Date(c.updated_at)), 0)
+  const oldest = waiting.reduce((m, c) => Math.max(m, at - new Date(c.updated_at)), 0)
   const tiles = [
     ['Open', cases.length], ['Urgent', cases.filter((c) => c.priority === 'urgent').length],
     ['Waiting', waiting.length], ['In a van', cases.filter((c) => ['claimed', 'en_route', 'picked_up', 'rerouted'].includes(c.state)).length],
@@ -410,7 +412,7 @@ function Spotter() {
       if (!found.length) setErr(T.noPlace)
       setChoices(found.length ? found : null)
     } catch (e2) {
-      setErr(e2.message)
+      setErr(said(T, e2))
     }
     setBusy(false)
   }
@@ -437,7 +439,7 @@ function Spotter() {
       setVoice(null)
       setChoices(null)
     } catch (e2) {
-      setErr(e2.message)
+      setErr(said(T, e2))
     }
     setBusy(false)
   }
@@ -888,7 +890,7 @@ function MyShelter({ value, onChange, assign, busy = [] }) {
 }
 
 function Board({ role, user }) {
-  const { cases, loaded, error, setError, reload, toasts } = useCases()
+  const { cases, at, loaded, error, setError, reload, toasts } = useCases()
   const crew = user.name
   const act = (path, body) => api(path, { method: 'POST', body })
     .then(reload, (e) => setError(e.message))
@@ -1012,7 +1014,7 @@ function Board({ role, user }) {
 
         {role === 'coordinator' && (
           <>
-            {loaded && <Stats cases={cases} />}
+            {loaded && <Stats cases={cases} at={at} />}
             <LayoutGroup>
               <div className="tabs" role="tablist">
                 {[['cases', 'Cases'], ['assistant', 'Assistant'], ['report', 'Morning report']].map(([id, label]) => (

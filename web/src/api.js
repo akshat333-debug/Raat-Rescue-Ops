@@ -13,8 +13,8 @@ export async function api(path, { method = 'GET', body } = {}) {
     signOut()
     location.reload()
   }
-  const data = await r.json()
-  if (!r.ok) throw new Error(data.error || r.statusText)
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw Object.assign(new Error(data.error || r.statusText), { status: r.status })
   return data
 }
 
@@ -26,6 +26,6 @@ export async function upload(kind, blob) {
   Object.entries(p.fields).forEach(([k, v]) => form.append(k, v))
   form.append('file', blob)
   const r = await fetch(p.url, { method: 'POST', body: form })
-  if (!r.ok) throw new Error(`${kind} upload failed (${r.status})`)
+  if (!r.ok) throw Object.assign(new Error(`${kind} upload failed (${r.status})`), { status: r.status })
   return p.key
 }

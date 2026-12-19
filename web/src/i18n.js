@@ -37,6 +37,13 @@ const en = {
   nearLine: (k, b, p) => `${k} km away, ${b} free beds${p ? `, ${p}` : ''}`, go: 'Directions',
   nearNote: 'Straight-line distance; bed counts are from the latest DUSIB report or the shelter itself. A van is still the safest way.',
   noteLabel: 'Anything changed? Tell the van', notePh: 'e.g. moved to the bus stop opposite', noteSend: 'Send', noteSent: 'Sent. The van sees it on the case.',
+  fail: { // what went wrong, in the reporter's language (the server's own words are English)
+    429: 'Today\'s report limit is used up. Call DUSIB\'s shelter helpline 14461, or 112 in an emergency.',
+    409: 'A van has already taken this report, so it can\'t be changed now.',
+    404: 'This report was not found.',
+    net: 'No connection. Check your internet and try again.',
+    other: (m) => `Could not send: ${m}`,
+  },
   withdrawDo: 'Close my report', back: 'Back', mine: 'Your reports', locale: 'en-IN',
 }
 
@@ -77,10 +84,19 @@ const hi = {
   nearLine: (k, b, p) => `${k} किमी दूर, ${b} खाली बिस्तर${p ? `, ${p}` : ''}`, go: 'रास्ता देखें',
   nearNote: 'सीधी दूरी; बिस्तरों की गिनती DUSIB की ताज़ा रिपोर्ट या शेल्टर से। वैन ही सबसे सुरक्षित है।',
   noteLabel: 'कुछ बदला? वैन को बताएँ', notePh: 'जैसे सामने वाले बस स्टॉप पर चले गए', noteSend: 'भेजें', noteSent: 'भेज दिया। वैन इसे केस पर देखेगी।',
+  fail: {
+    429: 'आज की रिपोर्ट सीमा पूरी हो गई। DUSIB रैन बसेरा हेल्पलाइन 14461 पर कॉल करें, आपात स्थिति में 112।',
+    409: 'एक वैन यह रिपोर्ट ले चुकी है, इसलिए अब इसे बदला नहीं जा सकता।',
+    404: 'यह रिपोर्ट नहीं मिली।',
+    net: 'इंटरनेट नहीं है। कनेक्शन देखकर फिर से कोशिश करें।',
+    other: (m) => `भेजा नहीं जा सका (${m})`,
+  },
   withdrawDo: 'मेरी रिपोर्ट बंद करें', back: 'वापस', mine: 'आपकी रिपोर्टें', locale: 'hi-IN',
 }
 
 export const STR = { en, hi }
 export const Lang = createContext(en)
 export const useT = () => useContext(Lang)
+// a failed request as the reporter should read it: by HTTP status, else no connection, else the server's words
+export const said = (T, e) => T.fail[e.status] || (e instanceof TypeError ? T.fail.net : T.fail.other(e.message))
 export const initialLang = () => localStorage.getItem('rro-lang') || (navigator.language?.startsWith('hi') ? 'hi' : 'en')

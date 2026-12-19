@@ -43,6 +43,7 @@ export default function CaseMap({ cases, focus }) {
     const m = new maplibregl.Map({ container: box.current, style: STYLE, center: [77.21, 28.63], zoom: 10.5, maxPitch: 70,
       attributionControl: { compact: true } })
     map.current = m
+    m.on('pitchend', () => setTilt(m.getPitch() > 0)) // tilt button follows the map, however it was tilted
     m.on('load', async () => {
       try { // winter haze towards the horizon when the map is tilted
         m.setSky({ 'sky-color': '#0e1626', 'horizon-color': '#2c3b60', 'fog-color': '#0e1626', 'sky-horizon-blend': .6,
@@ -124,7 +125,6 @@ export default function CaseMap({ cases, focus }) {
   useEffect(() => {
     if (!ready || !focus) return
     map.current.flyTo({ center: [focus.lon, focus.lat], zoom: 15, pitch: 55, bearing: -18, duration: still ? 0 : 2200, essential: true })
-    setTilt(true)
     const pop = new maplibregl.Popup({ closeButton: false }).setLngLat([focus.lon, focus.lat])
       .setText(`${focus.priority === 'urgent' ? 'Urgent' : focus.priority === 'high' ? 'High' : 'Case'} ${'#' + focus.case_id.slice(0, 6)}: ${focus.landmark_match || focus.text || 'voice note'}`.slice(0, 90)).addTo(map.current)
     return () => pop.remove()
