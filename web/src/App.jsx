@@ -292,7 +292,7 @@ function Stats({ cases, at }) {
   const tiles = [
     ['Open', cases.length], ['Urgent', cases.filter((c) => c.priority === 'urgent').length],
     ['Waiting', waiting.length], ['In a van', cases.filter((c) => VAN_BUSY.includes(c.state)).length],
-    ['Longest wait', waiting.length ? `${Math.round(oldest / 60000)}m` : '–'],
+    ['Max wait', waiting.length ? `${Math.round(oldest / 60000)}m` : '–'],
     ['Stuck', cases.filter(stuck).length],
   ]
   return (
@@ -807,20 +807,20 @@ function Hear({ caseId, onError }) {
 // coordinator assistant: it can only propose; each proposal runs only when the coordinator clicks Confirm (D-18)
 const ASK_EXAMPLES = ['Which cases need attention right now?', 'Which cases have waited too long?', 'Any duplicates?']
 
-function Assistant({ act, cases, onFocus }) {
+function Assistant({ act, send, cases, onFocus }) {
   const [q, setQ] = useState(ASK_EXAMPLES[0])
   const [out, setOut] = useState(null)
   const [busy, setBusy] = useState(false)
-  async function ask(e) {
+  async function ask(e, question = q) {
     e?.preventDefault()
     setBusy(true)
-    setOut(await api('/agent', { method: 'POST', body: { question: q } }).catch((err) => ({ answer: err.message, proposals: [] })))
+    setOut(await api('/agent', { method: 'POST', body: { question } }).catch((err) => ({ answer: err.message, proposals: [] })))
     setBusy(false)
   }
-  const confirm = (p) => (p.action === 'assign'
-    ? act(`/cases/${p.case_id}/claim`, { crew_id: p.crew_id })
+  // a send runs the same claim-then-find-shelter as the board's Send a van; a proposal leaves the list only if it worked
+  const confirm = (p) => (p.action === 'assign' ? send({ case_id: p.case_id }, p.crew_id)
     : act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of }))
-    .then(() => setOut((o) => ({ ...o, proposals: o.proposals.filter((x) => x !== p) })))
+    .then((ok) => ok !== false && setOut((o) => ({ ...o, proposals: o.proposals.filter((x) => x !== p) })))
   const byShort = (s) => cases.find((c) => c.case_id.startsWith(s.slice(1)))
   return (
     <section className="panel">
@@ -831,7 +831,7 @@ function Assistant({ act, cases, onFocus }) {
         <button className="primary" disabled={busy || !q.trim()} aria-label="Ask">{busy ? <Loader2 size={18} className="spin" /> : <Send size={18} />}</button>
       </form>
       <div className="examples">
-        {ASK_EXAMPLES.map((x) => <button type="button" key={x} className="chip" onClick={() => setQ(x)}>{x}</button>)}
+        {ASK_EXAMPLES.map((x) => <button type="button" key={x} className="chip" disabled={busy} onClick={() => { setQ(x); ask(null, x) }}>{x}</button>)}
       </div>
       {busy && <p className="muted small thinking">Reading the open cases…</p>}
       {out && !busy && (
@@ -1064,7 +1064,7 @@ function Board({ role, user }) {
   const { cases, at, loaded, error, setError, reload, toasts } = useCases()
   const crew = user.name
   const act = (path, body) => api(path, { method: 'POST', body })
-    .then(reload, (e) => setError(e.message))
+    .then(reload, (e) => { setError(e.message); return false })
   const [route, setRoute] = useState(null)
   const [focus, setFocus] = useState(null)
   const [tab, setTab] = useState('cases')
@@ -1093,7 +1093,7 @@ function Board({ role, user }) {
     .then(reload)
     // the card moves up to "Your cases": follow it
     .then(() => requestAnimationFrame(() => document.getElementById(`case-${c.case_id}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })),
-      (e) => setError(e.message))
+      (e) => { setError(e.message); return false })
   function planRoute() {
     const send = (lat, lon) => api(`/crews/${crew}/route`, { method: 'POST', body: { lat, lon, seats: 6 } })
       .then(setRoute, (e) => setError(e.message))
@@ -1163,7 +1163,13 @@ function Board({ role, user }) {
         {loaded && <Freshness at={at} />}
         {error && <p role="alert" className="error"><AlertTriangle size={16} /> {error} <button className="icon" aria-label="Dismiss" onClick={() => setError('')}><X size={16} /></button></p>}
 
-        {role === 'crew' && (
+        {role === 'crew' && !user.groups.includes('crew') && (
+          <div className="bar">
+            <Truck size={20} />
+            <span>Control room view of the van queue. <small className="muted">To take and drive a case, sign in as a van (van-7 to van-10).</small></span>
+          </div>
+        )}
+        {role === 'crew' && user.groups.includes('crew') && (
           <div className="bar">
             <Truck size={20} />
             <span>Van <strong>{crew}</strong>{mineNow.length > 0 && <small className="muted"> {mineNow.length} on board or on the way</small>}</span>
@@ -1202,7 +1208,7 @@ function Board({ role, user }) {
                 ))}
               </div>
             </LayoutGroup>
-            {tab === 'assistant' && <Assistant act={act} cases={cases} onFocus={showOnMap} />}
+            {tab === 'assistant' && <Assistant act={act} send={claim} cases={cases} onFocus={showOnMap} />}
             {tab === 'report' && <MorningReport />}
             {tab === 'staff' && <AddStaff onAdded={loadVans} />}
           </>
