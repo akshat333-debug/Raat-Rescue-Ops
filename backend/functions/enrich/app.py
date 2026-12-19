@@ -114,5 +114,8 @@ def handler(event, context):
     fields["min_temp_c"] = tonight_min_c(case["lat"], case["lon"])
     fields["priority"], fields["call_112"] = rules.priority(flags, fields["min_temp_c"])
     fields["duplicate_of"] = rules.duplicate_suggestions({**case, **fields}, S.list_open())
-    S.enrich(cid, fields, actor="enricher")
+    try:
+        S.enrich(cid, fields, actor="enricher")
+    except store.InvalidTransition:  # withdrawn or cancelled while we worked: raising would make Lambda retry and pay again
+        return {"case_id": cid, "skipped": "closed"}
     return {"case_id": cid, "priority": fields["priority"], "duplicates": len(fields["duplicate_of"])}

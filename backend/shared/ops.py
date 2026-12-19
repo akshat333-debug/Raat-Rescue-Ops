@@ -1,5 +1,6 @@
 """Coordinator support in plain code (D-18, D-34): the case view the agent reads, the check that turns its
 proposals into allowed state changes, and the morning report counts. The agent decides nothing itself."""
+import re
 from collections import Counter
 from datetime import datetime
 from statistics import median
@@ -29,11 +30,17 @@ def valid_proposals(proposals, cases, vans=()):
     """Keep only proposals a coordinator could actually carry out now; each gets the API transition it maps to.
     "assign" (send a van login in `vans` to a waiting case) becomes a claim made by the coordinator."""
     by_id = {c["case_id"]: c for c in cases}
+    # the model may write "#c23746" (as shown on screen) and "Van\u20117" (a non-breaking hyphen): accept both
+    def ref(x):
+        x = str(x or "").strip().lstrip("#").lower()
+        return next((k for k in by_id if x and k.startswith(x)), x)
     out = []
     for p in proposals:
-        c = by_id.get(p.get("case_id"))
+        p = {**p, "case_id": ref(p.get("case_id")), "of": ref(p.get("of")),
+             "crew": re.sub(r"[\u2010-\u2015\u2212]", "-", str(p.get("crew") or "")).strip().lower()}
+        c = by_id.get(p["case_id"])
         if p.get("action") == "assign":
-            if c and c["state"] in store.CLAIMABLE and p.get("crew") in vans:
+            if c and c["state"] in store.CLAIMABLE and p["crew"] in vans:
                 out.append({"case_id": c["case_id"], "action": "assign", "crew_id": p["crew"],
                             "reason": str(p.get("reason") or "")[:200]})
             continue

@@ -77,16 +77,15 @@ def ask(question):
 
     @tool
     def list_vans() -> list:
-        """Every rescue van login and how many cases it holds now (claimed or en_route)."""
-        busy = lambda v: sum(1 for c in cases if c.get("crew_id") == v and c["state"] in ("claimed", "en_route"))
+        """Every rescue van login and how many cases it holds now (going to a person or carrying one)."""
+        busy = lambda v: sum(1 for c in cases if c.get("crew_id") == v and c["state"] in store.VAN_HOLDS)
         return [{"crew": v, "active_cases": busy(v)} for v in sorted(vans)]
 
     @tool
     def propose(case_id: str, action: str, reason: str, of: str = "", crew: str = "") -> str:
         """Suggest one action for the coordinator to confirm. action: assign, release, cancel or duplicate.
         case_id and of may be the full id or its first 6 characters. crew: the van for assign."""
-        full = lambda x: next((c["case_id"] for c in cases if x and c["case_id"].startswith(x)), x)
-        proposed.append({"case_id": full(case_id), "action": action, "reason": reason, "of": full(of), "crew": crew})
+        proposed.append({"case_id": case_id, "action": action, "reason": reason, "of": of, "crew": crew})
         return "noted for the coordinator"
 
     agent = Agent(model=_model(), system_prompt=AGENT_PROMPT, tools=[list_open_cases, list_vans, propose], callback_handler=None)

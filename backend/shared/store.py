@@ -31,6 +31,7 @@ class InvalidTransition(Exception):
 
 CLAIMABLE = ("reported", "triaged")
 CLOSED = ("delivered", "duplicate", "cancelled")
+VAN_HOLDS = ("claimed", "en_route", "picked_up", "rerouted")  # a van holding a case in these states is busy
 
 # to_state -> states it may come from (project.md section 5). Claim goes through claim_case.
 ALLOWED_FROM = {

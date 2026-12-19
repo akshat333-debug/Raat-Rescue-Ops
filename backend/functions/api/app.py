@@ -87,7 +87,6 @@ def _spend_public(name, event):
     _spend(name)
 
 
-VAN_HOLDS = ("claimed", "en_route", "picked_up", "rerouted")  # states in which a van is busy with a case
 
 
 def _vans():
@@ -472,7 +471,7 @@ def handler(event, context):
             return _resp(200, {"user": who, "shelter_id": sid})
         if route == "GET /vans":  # the control room picks which van to send
             _require(groups)
-            held = Counter(c.get("crew_id") for c in S.list_open() if c["state"] in VAN_HOLDS)
+            held = Counter(c.get("crew_id") for c in S.list_open() if c["state"] in store.VAN_HOLDS)
             return _resp(200, [{"van": v, "cases": held[v]} for v in sorted(_vans(), key=lambda v: (len(v), v))])  # van-7 before van-10
         if route in ("GET /cases", "GET /cases/{id}"):
             _require(groups, "crew", "caretaker")

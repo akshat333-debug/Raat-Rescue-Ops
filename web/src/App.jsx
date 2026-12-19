@@ -291,7 +291,7 @@ function Stats({ cases, at }) {
   const oldest = waiting.reduce((m, c) => Math.max(m, at - new Date(c.updated_at)), 0)
   const tiles = [
     ['Open', cases.length], ['Urgent', cases.filter((c) => c.priority === 'urgent').length],
-    ['Waiting', waiting.length], ['In a van', cases.filter((c) => ['claimed', 'en_route', 'picked_up', 'rerouted'].includes(c.state)).length],
+    ['Waiting', waiting.length], ['In a van', cases.filter((c) => VAN_BUSY.includes(c.state)).length],
     ['Longest wait', waiting.length ? `${Math.round(oldest / 60000)}m` : '–'],
     ['Stuck', cases.filter(stuck).length],
   ]
@@ -433,20 +433,23 @@ function Spotter() {
     const flush = async () => {
       if (running || !navigator.onLine) return
       running = true
-      const items = await waiting()
-      setQueued(items)
-      for (const it of items) {
-        try {
-          await deliver(it)
-          remember(setReports, it)
-        } catch (e) {
-          if (offline(e) || e.status !== 400) break // try again later; a 400 will never succeed
-          setErr(said(T, e))
+      try {
+        const items = await waiting()
+        setQueued(items)
+        for (const it of items) {
+          try {
+            await deliver(it)
+            remember(setReports, it)
+          } catch (e) {
+            if (offline(e) || e.status !== 400) break // try again later; a 400 will never succeed
+            setErr(said(T, e))
+          }
+          await drop(it.case_id)
+          setQueued((q) => q.filter((x) => x.case_id !== it.case_id))
         }
-        await drop(it.case_id)
-        setQueued((q) => q.filter((x) => x.case_id !== it.case_id))
+      } finally {
+        running = false // a storage error must not lock the queue until reload
       }
-      running = false
     }
     flush()
     addEventListener('online', flush)

@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 19, README badges, team, logins; repo description and topics set (D-62).
+**Last updated:** Dec 19 night, D-63: audit fixes (assistant van load and id spellings, enrich race, outbox lock), README restructured.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
 
@@ -89,6 +89,6 @@
 - [ ] Make the repo public before Dec 20 8 AM; submit
 
 ## Team admin
-- [ ] Each member: AWS Builder Center student verification
+- [x] Each member: AWS Builder Center student verification (all three confirmed Dec 19)
 - [ ] Claim the $100 credits form if needed (team code YT8QGW)
 - [x] No open decisions: D-14 decided (GLM-5), D-13 (NGO outreach) skipped

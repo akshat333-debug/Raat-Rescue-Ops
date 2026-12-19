@@ -45,6 +45,12 @@ class ProposalTest(unittest.TestCase):
                                   self.CASES, vans={"van-7"})
         self.assertEqual(got, [{"case_id": "c2", "action": "assign", "crew_id": "van-7", "reason": "nearest free van"}])
 
+    def test_model_spellings_of_ids_and_vans_still_count(self):
+        # the model writes "#c2" as shown on screen, and "Van‑7" with a non-breaking hyphen (seen live)
+        got = ops.valid_proposals([{"case_id": "#c2", "action": "assign", "crew": "Van\u20117"},
+                                   {"case_id": "#C3", "action": "duplicate", "of": "#c2"}], self.CASES, vans={"van-7"})
+        self.assertEqual([(p["case_id"], p.get("crew_id"), p.get("of")) for p in got], [("c2", "van-7", None), ("c3", None, "c2")])
+
 class NightCountsTest(unittest.TestCase):
     SINCE = "2026-12-17T06:30:00+00:00"  # noon IST
 
