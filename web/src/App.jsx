@@ -111,6 +111,7 @@ const loadReports = () => {
   if (last && !list.some((r) => r.id === last)) list.unshift({ id: last, at: new Date().toISOString(), what: '' })
   return list.filter((r) => Date.now() - new Date(r.at) < 48 * 3600000).slice(0, 10) // a night's worth
 }
+const TRACK_CLOSED = ['delivered', 'cancelled', 'duplicate']
 const stageOf = (T, state) => state === 'delivered' ? T.safe : ['cancelled', 'duplicate'].includes(state) ? T.closed
   : T.steps[TRACK_AT.findIndex((s) => s.includes(state))] || T.steps[0]
 
@@ -167,9 +168,13 @@ function NearShelters({ pos }) {
 function MyReports({ reports, onOpen }) {
   const T = useT()
   const [states, setStates] = useState({})
+  const done = useRef(new Set()) // closed reports never change again: stop asking (the track route is rate-limited for everyone)
   useEffect(() => {
-    const get = () => document.hidden || reports.forEach((r) =>
-      api(`/track/${r.id}`).then((t) => setStates((m) => ({ ...m, [r.id]: t.state })), () => {}))
+    const get = () => document.hidden || reports.filter((r) => !done.current.has(r.id)).forEach((r) =>
+      api(`/track/${r.id}`).then((t) => {
+        if (TRACK_CLOSED.includes(t.state)) done.current.add(r.id)
+        setStates((m) => ({ ...m, [r.id]: t.state }))
+      }, () => {}))
     get()
     const i = setInterval(get, 15000)
     return () => clearInterval(i)
@@ -197,18 +202,21 @@ function Track({ id, onDone }) {
   const T = useT()
   const [t, setT] = useState(null)
   const [why, setWhy] = useState(null) // withdraw picker: null closed, else the chosen reason key
+  const [err, setErr] = useState('')
+  const over = TRACK_CLOSED.includes(t?.state)
   useEffect(() => {
+    if (over) return // a closed report never changes again
     const get = () => document.hidden || api(`/track/${id}`).then(setT, () => setT((x) => x || { state: 'reported' }))
     get()
     const i = setInterval(get, 5000)
     return () => clearInterval(i)
-  }, [id])
+  }, [id, over])
   if (!t) return <section className="tracker" role="status"><p className="muted"><Loader2 className="spin" size={18} /> {T.checking}</p></section>
   const state = t.state
   const at = TRACK_AT.findIndex((s) => s.includes(state))
   const closed = ['delivered', 'cancelled', 'duplicate'].includes(state)
   const withdraw = () => api(`/track/${id}/withdraw`, { method: 'POST', body: { reason: STR.en.withdrawReasons[why] } })
-    .then(() => { setWhy(null); setT({ ...t, state: 'cancelled' }) }, () => setWhy(null))
+    .then(() => { setWhy(null); setT({ ...t, state: 'cancelled' }) }, (e) => { setWhy(null); setErr(e.message) })
   return (
     <motion.section className={`tracker ${state}`} role="status" {...rise}>
       <header>
@@ -234,6 +242,7 @@ function Track({ id, onDone }) {
           <p className="muted small">{T.stayNear} <a href="tel:112">112</a>.</p>
         </>
       )}
+      {err && <p className="hint" role="alert">{err}</p>}
       {!closed && at < 3 && <Note id={id} />}
       {at === 0 && !closed && (why === null
         ? <button className="link" onClick={() => setWhy('left')}><X size={15} /> {T.withdraw}</button>
