@@ -7,7 +7,7 @@
     "Condition": {
       "StringEquals": {
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-        "token.actions.githubusercontent.com:sub": "repo:akshat333-debug/Raat-Rescue-Ops:ref:refs/heads/main"
+        "token.actions.githubusercontent.com:sub": "repo:akshat333-debug@177054155/Raat-Rescue-Ops@1500067969:ref:refs/heads/main"
       }
     }
   }]
