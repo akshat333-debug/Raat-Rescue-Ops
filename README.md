@@ -1,5 +1,7 @@
 # Raat Rescue Ops
 
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) ![AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+
 Delhi has about 10,000 empty shelter beds on a winter night, yet every winter unidentified bodies are found on its streets, most believed homeless. The beds exist; getting each person to one is what fails. Raat Rescue Ops tracks every report of someone out in the cold until that person is confirmed inside a shelter, or re-checked later if they said no.
 
 **Live:** https://main.dfj1qn8mebo0c.amplifyapp.com  ·  Built on AWS for WeMakeDevs Winter Hacks (Dec 17–20, 2026) by team FrostByte.
@@ -74,7 +76,7 @@ All demo cases are staged by the team. No real homeless people's photos or data 
 ## Staff logins (Cognito)
 To fill the board with labelled staged cases: `python3 backend/seed_demo.py <ApiUrl>`.
 
-Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backend/demo-logins.sh` sets one shared password on the first three (typed hidden, never on the command line) and fills it into the table above. After judging, run it again with a new password and answer `n` to publishing, which locks judges out.
+Test users: `van-7`, `van-8`, `van-9`, `van-10` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backend/demo-logins.sh` sets one shared password on all but `spotter-1` (typed hidden, never on the command line) and fills it into the table above. After judging, run it again with a new password and answer `n` to publishing, which locks judges out.
 `web/.env.local` needs `VITE_COGNITO_CLIENT_ID` (the `UserPoolClientId` output).
 
 ## Known limits (honest list)
@@ -99,6 +101,9 @@ aws amplify create-deployment --region ap-southeast-2 --app-id <AmplifyAppId> --
 curl -X PUT -H "Content-Type: application/zip" --upload-file site.zip "<zipUploadUrl>"
 aws amplify start-deployment --region ap-southeast-2 --app-id <AmplifyAppId> --branch-name main --job-id <jobId>
 ```
+
+## Team FrostByte
+Akshat Agrawal (lead), Ishita Solanki, Hemang Dubey.
 
 ## License
 MIT, see [`LICENSE`](LICENSE). Shelter data comes from DUSIB's public nightly reports.
