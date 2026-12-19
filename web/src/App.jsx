@@ -3,7 +3,7 @@ import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react
 import {
   AlertTriangle, BedDouble, Bot, Camera, Check, ChevronRight, Clock, CloudOff, FileText, History as HistoryIcon, House,
   Loader2, LocateFixed, LogOut, MapPin, Megaphone, MessageSquare, Mic, Navigation, Phone, RadioTower, Route, Send, ShieldCheck, Square,
-  Thermometer, Truck, Volume2, X,
+  Thermometer, Truck, UserPlus, Volume2, X,
 } from 'lucide-react'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
@@ -952,6 +952,69 @@ function Beds({ sid, onSaved }) {
   )
 }
 
+// Staff never sign themselves up: the control room adds each van or shelter login and reads out a one-time password.
+function AddStaff({ onAdded }) {
+  const [name, setName] = useState('')
+  const [role, setRole] = useState('crew')
+  const [shelter, setShelter] = useState('')
+  const [shelters, setShelters] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [made, setMade] = useState(null)
+  useEffect(() => {
+    if (role === 'caretaker' && !shelters.length)
+      api('/shelters').then((l) => setShelters(l.sort((a, b) => a.name.localeCompare(b.name))), () => {})
+  }, [role, shelters.length])
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setMsg('')
+    setMade(null)
+    try {
+      const r = await api('/staff', { method: 'POST', body: { username: name.trim().toLowerCase(), role } })
+      if (role === 'caretaker' && shelter)
+        await api(`/staff/${encodeURIComponent(r.username)}/shelter`, { method: 'POST', body: { shelter_id: shelter } })
+          .catch((e2) => setMsg(`Login made, but the shelter was not assigned (${e2.message}). Assign it on the Shelter screen.`))
+      setMade({ ...r, shelter: shelters.find((x) => x.shelter_id === shelter)?.name })
+      setName('')
+      onAdded?.()
+    } catch (e2) {
+      setMsg(e2.message)
+    }
+    setBusy(false)
+  }
+  return (
+    <form className="panel" onSubmit={submit}>
+      <h2><UserPlus size={20} /> Add staff</h2>
+      <p className="muted small">Van crews and shelter caretakers cannot sign themselves up. Add their login here and give them the one-time password; they choose their own when they first sign in.</p>
+      <label htmlFor="staff-name">Username</label>
+      <input id="staff-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="van-11" autoComplete="off"
+        pattern="[a-zA-Z][a-zA-Z0-9-]{2,23}" title="3 to 24 letters, digits or -, starting with a letter" required />
+      <label htmlFor="staff-role">Role</label>
+      <select id="staff-role" value={role} onChange={(e) => setRole(e.target.value)}>
+        <option value="crew">Van crew</option>
+        <option value="caretaker">Shelter caretaker</option>
+      </select>
+      {role === 'caretaker' && (<>
+        <label htmlFor="staff-shelter">Their shelter</label>
+        <select id="staff-shelter" value={shelter} onChange={(e) => setShelter(e.target.value)}>
+          <option value="">Choose later on the Shelter screen</option>
+          {shelters.map((x) => <option key={x.shelter_id} value={x.shelter_id}>{x.name} ({x.shelter_id})</option>)}
+        </select>
+      </>)}
+      <button className="primary" disabled={busy}>{busy ? <><Loader2 size={16} className="spin" /> Adding…</> : 'Add login'}</button>
+      {made && (
+        <div className="made" role="status">
+          <p><strong>{made.username}</strong> can sign in on the {made.role === 'crew' ? 'Van' : 'Shelter'} screen{made.shelter ? ` for ${made.shelter}` : ''}.</p>
+          <p>One-time password: <code>{made.temp_password}</code></p>
+          <p className="muted small">Shown only now. Give it to them in person or by phone; they set their own at first sign-in.</p>
+        </div>
+      )}
+      {msg && <p role="status" className="hint">{msg}</p>}
+    </form>
+  )
+}
+
 function MyShelter({ value, onChange, assign, busy = [] }) {
   const [shelters, setShelters] = useState([])
   const [who, setWho] = useState('caretaker-1')
@@ -1021,9 +1084,8 @@ function Board({ role, user }) {
   // claim, then let the rules pick a shelter and a backup on real road times
   const findShelter = (c) => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} })
   const [vans, setVans] = useState([])
-  useEffect(() => {
-    if (role === 'coordinator') api('/vans').then((v) => setVans(v.map((x) => x.van)), (e) => setError(e.message))
-  }, [role, setError])
+  const loadVans = useCallback(() => api('/vans').then((v) => setVans(v.map((x) => x.van)), (e) => setError(e.message)), [setError])
+  useEffect(() => { if (role === 'coordinator') loadVans() }, [role, loadVans])
   // a van takes it for itself; the control room names the van (the API checks it is a real van login)
   const claim = (c, van = crew) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: van } })
     .then(() => findShelter(c).catch((e) => setError(`${e.message}: tap Find shelter to try again`)))
@@ -1131,7 +1193,7 @@ function Board({ role, user }) {
             {loaded && <Stats cases={cases} at={at} />}
             <LayoutGroup>
               <div className="tabs" role="tablist">
-                {[['cases', 'Cases'], ['assistant', 'Assistant'], ['report', 'Morning report']].map(([id, label]) => (
+                {[['cases', 'Cases'], ['assistant', 'Assistant'], ['report', 'Morning report'], ['staff', 'Staff']].map(([id, label]) => (
                   <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                     {tab === id && <motion.span layoutId="tab" className="tab-pill" />}
                     <span>{label}</span>
@@ -1141,6 +1203,7 @@ function Board({ role, user }) {
             </LayoutGroup>
             {tab === 'assistant' && <Assistant act={act} cases={cases} onFocus={showOnMap} />}
             {tab === 'report' && <MorningReport />}
+            {tab === 'staff' && <AddStaff onAdded={loadVans} />}
           </>
         )}
 

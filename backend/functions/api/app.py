@@ -14,6 +14,8 @@ POST /track/{id}/withdraw        public: the reporter withdraws (they left, got 
 POST /track/{id}/note            public: the reporter adds an update for the crew {"text"} (up to 5, until closed)
 POST /shelters/{id}/beds         caretaker of that shelter: free beds now {"spare_beds"}; routing uses it tonight
 GET  /me                         who is signed in, and the shelter a caretaker is assigned to
+POST /staff                      coordinator adds a van or caretaker login {"username", "role": crew|caretaker}
+                                 -> {"username", "temp_password"}; they choose their own password at first sign-in
 POST /staff/{user}/shelter       coordinator assigns a caretaker to a shelter {"shelter_id"}
 GET  /vans                       coordinator: van logins and how many cases each holds now
 (scheduled, no route)            keep a few staged demo cases waiting on the board
@@ -24,6 +26,8 @@ from collections import Counter
 import math
 import os
 import re
+import secrets
+import string
 import uuid
 
 import boto3
@@ -53,6 +57,8 @@ ID_RE = re.compile(r"^[0-9a-f]{32}$")
 KEY_RE = re.compile(r"^uploads/(photo|audio)/[0-9a-f]{32}\.[a-z0-9]{3,4}$")
 MAX_TEXT = 1000
 USER_RE = re.compile(r"^[A-Za-z0-9_.@-]{1,64}$")
+NEW_STAFF_RE = re.compile(r"^[a-z][a-z0-9-]{2,23}$")  # van-11, care-mehrauli: easy to read out over the phone
+STAFF_ROLES = ("crew", "caretaker")  # the control room cannot make more coordinators
 DEMO_WAITING = 2  # staged cases kept waiting for a van (D-48)
 DEMO_MAX_AGE_S = 2 * 3600  # older staged cases are retired and re-posted, so the board never shows a 20-hour wait (D-50)
 
@@ -461,6 +467,21 @@ def handler(event, context):
             return _resp(200, rec)
         if route == "GET /me":
             return _resp(200, {"user": user, "groups": sorted(groups), "shelter_id": _assigned(user) if user else None})
+        if route == "POST /staff":  # the control room adds a login; nobody signs themselves up as staff
+            _require(groups)  # coordinator only
+            name, role = str(body.get("username", "")).strip().lower(), body.get("role")
+            if not NEW_STAFF_RE.match(name) or role not in STAFF_ROLES:
+                raise ValueError("username: 3-24 lowercase letters, digits or '-', starting with a letter; role: crew or caretaker")
+            # one-time password, shown once to the coordinator; Cognito makes the person replace it at first sign-in
+            temp = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8)) + "".join(secrets.choice(string.digits) for _ in range(4))
+            pool = os.environ["USER_POOL_ID"]
+            try:
+                COGNITO.admin_create_user(UserPoolId=pool, Username=name, TemporaryPassword=temp, MessageAction="SUPPRESS")
+            except COGNITO.exceptions.UsernameExistsException:
+                return _resp(409, {"error": f"{name} already exists"})
+            COGNITO.admin_add_user_to_group(UserPoolId=pool, Username=name, GroupName=role)
+            print(json.dumps({"staff_added": name, "role": role, "by": user}))
+            return _resp(201, {"username": name, "role": role, "temp_password": temp})
         if route == "POST /staff/{user}/shelter":
             _require(groups)  # coordinator only
             who, sid = (event.get("pathParameters") or {}).get("user", ""), body.get("shelter_id")

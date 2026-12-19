@@ -384,3 +384,6 @@ a.button:hover { border-color: var(--mist); }
 .fresh .lamp-dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
 .fresh.stale { color: var(--lamp); }
 .outbox h3 { display: flex; align-items: center; gap: .4rem; color: var(--lamp); }
+.made { margin-top: .9rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: #0e1626aa; }
+.made p { margin: .2rem 0; }
+.made code { font-size: 1.05rem; letter-spacing: .04em; user-select: all; }

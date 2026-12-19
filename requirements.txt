@@ -1,5 +1,5 @@
 boto3
 botocore[crt]
-moto[s3]
+moto[s3,cognitoidp]
 aws-sam-translator
 pillow

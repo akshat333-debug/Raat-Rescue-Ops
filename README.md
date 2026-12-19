@@ -1,6 +1,6 @@
 # Raat Rescue Ops
 
-[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![Tests](https://img.shields.io/badge/tests-111%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![Tests](https://img.shields.io/badge/tests-114%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Every report of a person out in the cold, tracked until they are inside a shelter bed.**
 
@@ -23,7 +23,7 @@ Built in 4 days on AWS by team **FrostByte** for WeMakeDevs Winter Hacks (Dec 17
 | **Report** | anyone, no login | Describe the person (text or a Hindi voice note), add a photo, a landmark or GPS, send, then watch the case move live until the person is inside a shelter. Works with no signal: the report waits on the phone and sends itself later. |
 | **Van** | rescue van crew | Take a case, get a suitable shelter and a backup ranked by free beds and real road times, hear the case read out in Hindi, mark progress or a refusal with its reason. |
 | **Shelter** | shelter caretaker | See who is heading to their shelter, confirm arrival, or say "can't take" and the case re-routes itself to the backup. |
-| **Control room** | coordinator | Live stats, a map (urgent cases pulse, a dashed line from each van to its shelter) and the board; send a named van (each van's load shown); an assistant that suggests actions the coordinator confirms; the morning report. |
+| **Control room** | coordinator | Live stats, a map (urgent cases pulse, a dashed line from each van to its shelter) and the board; send a named van (each van's load shown); an assistant that suggests actions the coordinator confirms; the morning report; add van and shelter logins (staff never sign themselves up). |
 
 ### One case, end to end
 ```mermaid
@@ -100,6 +100,7 @@ These are shared demo accounts on the live system, so you may see other judges' 
 - **Typed landmarks are picked, not guessed.** One name can match many places (five "Hanuman Mandir" in five areas; "Jama Masjid" once geocoded to a mosque 10 km away). The spotter chooses from up to 5 Delhi matches, each shown with its area, so the choice relies on the spotter reading the areas.
 - **Paid AI routes are rate-limited** for the public demo logins: assistant 1 call per 5 s, morning report 1 per 10 s, new reports 1 per second, place lookups 2 per second.
 - **Morning report** is shown in the app only; email (SES) is not built.
+- **Staff sign-in is username and password** (Cognito). Staff cannot register themselves, by design: anyone who could would be able to move real cases. The control room adds each login (*Staff* tab) with a one-time password. "Sign in with Google" is the production next step: Cognito supports Google as an identity provider, but Google only proves who someone is, so the control room would still approve their role.
 
 ## Run it yourself
 Layout:
@@ -107,7 +108,7 @@ Layout:
 - `backend/`: AWS SAM app (`template.yaml`), Python Lambdas in `functions/`, shared logic in `shared/`.
 - `web/`: React + Vite app with the four screens.
 - `eval/`: intake evaluation on real recorded voice notes (see `eval/README.md`).
-- `tests/`: 111 unit tests (standard library `unittest`, `moto` for S3).
+- `tests/`: 114 unit tests (standard library `unittest`, `moto` for S3).
 - `data/`: parsed DUSIB shelter CSVs (names, capacity, nightly counts only).
 
 ```bash
@@ -130,7 +131,7 @@ echo "VITE_COGNITO_CLIENT_ID=<UserPoolClientId output>" >> .env.local
 echo "VITE_MAP_KEY=$(aws location describe-key --key-name raat-rescue-ops-map --region ap-southeast-2 --query Key --output text)" >> .env.local
 npm run dev
 ```
-Staff users: `van-7`, `van-8`, `van-9`, `van-10` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backend/demo-logins.sh` sets one shared password on all but `spotter-1` (typed hidden, never on the command line) and can fill it into the table above. After judging, run it again with a new password and answer `n` to publishing, which locks judges out.
+New staff logins are added from the Control room's *Staff* tab. Existing staff users: `van-7`, `van-8`, `van-9`, `van-10` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backend/demo-logins.sh` sets one shared password on all but `spotter-1` (typed hidden, never on the command line) and can fill it into the table above. After judging, run it again with a new password and answer `n` to publishing, which locks judges out.
 
 **CI/CD.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml): every push and pull request runs the unit tests and the web lint and build. A push to `main` that passes both deploys the stack (`backend/deploy.sh`) and the site (Amplify). GitHub reaches AWS through a role it assumes with OIDC ([`backend/iam/github-trust.json`](backend/iam/github-trust.json), [`github-deploy-policy.json`](backend/iam/github-deploy-policy.json)): no access keys are stored, only `main` of this repo can assume it, and it can touch only this stack, its artifact bucket, the Amplify app and the map key. See D-55.
 

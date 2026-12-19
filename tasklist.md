@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 19 night, D-63: audit fixes (assistant van load and id spellings, enrich race, outbox lock), README restructured.
+**Last updated:** Dec 20, D-64 sign-in with autofill, D-65 Add staff in Control room.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
 

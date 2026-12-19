@@ -121,7 +121,7 @@ Resources:
               Action: geo-routes:CalculateRouteMatrix
               Resource: !Sub "arn:aws:geo-routes:${AWS::Region}::provider/default"
             - Effect: Allow
-              Action: cognito-idp:ListUsersInGroup
+              Action: [cognito-idp:ListUsersInGroup, cognito-idp:AdminCreateUser, cognito-idp:AdminAddUserToGroup]
               Resource: !GetAtt UserPool.Arn
       Events:
         Create: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /cases, Auth: {Authorizer: NONE}}}  # public: spotters
@@ -141,6 +141,7 @@ Resources:
         Audio: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/cases/{id}/audio"}}
         Me: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /me}}
         Vans: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /vans}}
+        AddStaff: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /staff}}
         AssignShelter: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/staff/{user}/shelter"}}
         DemoTopUp:  # keeps 2 staged cases waiting so judges always find work (D-48)
           Type: ScheduleV2

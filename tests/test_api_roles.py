@@ -175,3 +175,50 @@ class RolesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@mock_aws
+class AddStaffTest(unittest.TestCase):
+    """The control room adds van and caretaker logins itself (D-65); nobody can sign themselves up as staff."""
+    def setUp(self):
+        idp = boto3.client("cognito-idp", region_name=REGION)
+        self.pool = idp.create_user_pool(PoolName="p", Policies={"PasswordPolicy": {
+            "MinimumLength": 10, "RequireLowercase": True, "RequireNumbers": True,
+            "RequireUppercase": False, "RequireSymbols": False}})["UserPool"]["Id"]
+        for g in ("crew", "caretaker", "coordinator"):
+            idp.create_group(UserPoolId=self.pool, GroupName=g)
+        self.idp = idp
+        os.environ.update(DATA_BUCKET="rro-data", AWS_DEFAULT_REGION=REGION, ENRICH_FUNCTION="x", USER_POOL_ID=self.pool)
+        boto3.client("s3", region_name=REGION).create_bucket(
+            Bucket="rro-data", CreateBucketConfiguration={"LocationConstraint": REGION})
+        sys.path[:0] = ["backend", "backend/functions/api"]
+        sys.modules.pop("app", None)
+        self.app = importlib.import_module("app")
+
+    def tearDown(self):
+        del sys.path[:2]
+
+    def add(self, body, groups="[coordinator]"):
+        r = self.app.handler(ev("POST /staff", "c-1", groups, body=body), None)
+        return r["statusCode"], json.loads(r["body"])
+
+    def test_control_room_adds_a_van_with_a_one_time_password(self):
+        code, out = self.add({"username": "van-11", "role": "crew"})
+        self.assertEqual(code, 201)
+        self.assertEqual(out["username"], "van-11")
+        pw = out["temp_password"]
+        self.assertTrue(len(pw) >= 10 and any(c.isdigit() for c in pw) and any(c.islower() for c in pw))
+        u = self.idp.admin_get_user(UserPoolId=self.pool, Username="van-11")
+        self.assertEqual(u["UserStatus"], "FORCE_CHANGE_PASSWORD")  # they choose their own at first sign-in
+        groups = self.idp.admin_list_groups_for_user(UserPoolId=self.pool, Username="van-11")["Groups"]
+        self.assertEqual([g["GroupName"] for g in groups], ["crew"])
+
+    def test_only_the_control_room_adds_staff(self):
+        self.assertEqual(self.add({"username": "van-12", "role": "crew"}, groups="[crew]")[0], 403)
+        self.assertEqual(self.add({"username": "van-12", "role": "crew"}, groups="")[0], 403)
+
+    def test_no_new_coordinators_odd_names_or_taken_names(self):
+        self.assertEqual(self.add({"username": "boss", "role": "coordinator"})[0], 400)
+        self.assertEqual(self.add({"username": "Van 11!", "role": "crew"})[0], 400)
+        self.assertEqual(self.add({"username": "care-2", "role": "caretaker"})[0], 201)
+        self.assertEqual(self.add({"username": "care-2", "role": "crew"})[0], 409)
