@@ -1,6 +1,6 @@
 # Raat Rescue Ops
 
-[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![Tests](https://img.shields.io/badge/tests-116%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![Tests](https://img.shields.io/badge/tests-117%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Every report of a person out in the cold, tracked until they are inside a shelter bed.**
 

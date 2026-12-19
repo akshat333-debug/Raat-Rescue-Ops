@@ -44,7 +44,8 @@ ALLOWED_FROM = {
     "denied_at_shelter": ("picked_up", "rerouted"),
     "rerouted": ("denied_at_shelter",),
     "duplicate": ("reported", "triaged"),
-    "cancelled": ("reported", "triaged", "claimed", "en_route", "refused", "recheck_scheduled", "denied_at_shelter"),
+    # picked_up/rerouted: control room only (the person left the van); the crew guard in the API blocks vans
+    "cancelled": ("reported", "triaged", "claimed", "en_route", "picked_up", "rerouted", "refused", "recheck_scheduled", "denied_at_shelter"),
 }
 
 

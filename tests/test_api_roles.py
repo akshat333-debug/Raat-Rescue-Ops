@@ -144,6 +144,13 @@ class RolesTest(unittest.TestCase):
         self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": "refused"})
         self.assertEqual(self.call("POST /cases/{id}/transition", "coord-1", "[coordinator]", self.cid, {"to": "cancelled"}), 200)
 
+    def test_only_control_room_closes_a_case_whose_person_left_the_van(self):
+        self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid)
+        for to in ("en_route", "picked_up"):
+            self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": to})
+        self.assertEqual(self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": "cancelled"}), 403)
+        self.assertEqual(self.call("POST /cases/{id}/transition", "coord-1", "[coordinator]", self.cid, {"to": "cancelled"}), 200)
+
     def test_duplicate_must_point_at_another_open_case(self):
         other = self.app.S.create_case({"lat": 28.5672, "lon": 77.21, "text": "t2"}, actor="public:x")["case_id"]
         dup = lambda cid, of: self.call("POST /cases/{id}/transition", "coord-1", "[coordinator]", cid, {"to": "duplicate", "of": of})
