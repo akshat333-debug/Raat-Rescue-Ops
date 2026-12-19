@@ -51,8 +51,13 @@ function useCases() {
   const [toasts, setToasts] = useState([])
   const [loaded, setLoaded] = useState(false)
   const seen = useRef(null) // case_id -> state at the last poll; null before the first load
+  const sent = useRef(0) // polls can overlap when the API is slow: an older answer must not replace a newer one
+  const shown = useRef(0)
   const reload = useCallback(() => {
+    const n = ++sent.current
     return api('/cases').then((c) => {
+      if (n < shown.current) return
+      shown.current = n
       const before = seen.current
       seen.current = Object.fromEntries(c.map((x) => [x.case_id, x.state]))
       if (before) {
@@ -951,7 +956,7 @@ function Board({ role, user }) {
               Same as {short(c.duplicate_of[0])}
             </button>
           )}
-          <button onClick={() => move(c, 'cancelled')}>Not real: close</button>
+          <WithReason label="Not real: close" reasons={['not a real report', 'test or prank', 'other']} onSend={(b) => move(c, 'cancelled', b)} />
         </>
       )
     return null

@@ -1,4 +1,5 @@
 """Who may do what through the API (D-30). Calls the Lambda handler with the claims API Gateway would pass."""
+import base64
 import importlib
 import json
 import os
@@ -44,6 +45,12 @@ class RolesTest(unittest.TestCase):
         self.assertEqual((codes[:20].count(201), codes[20]), (20, 429))
         bad = {**e(), "body": json.dumps({"lat": "x"})}
         self.assertEqual(self.app.handler(bad, None)["statusCode"], 400)  # rejected before any quota is spent
+
+    def test_unknown_state_is_bad_input_and_base64_bodies_are_read(self):
+        self.assertEqual(self.call("POST /cases/{id}/transition", "c-1", "[coordinator]", self.cid, {"to": "flying"}), 400)
+        e = ev("POST /cases/{id}/transition", "c-1", "[coordinator]", self.cid)
+        e.update(body=base64.b64encode(json.dumps({"to": "cancelled"}).encode()).decode(), isBase64Encoded=True)
+        self.assertEqual(self.app.handler(e, None)["statusCode"], 200)
 
     def test_board_needs_a_staff_login(self):
         self.assertEqual(self.call("GET /cases"), 403)

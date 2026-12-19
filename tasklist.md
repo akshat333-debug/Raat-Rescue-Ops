@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 19, 2026 by Akshat's Claude session. Audit fixes: requeue clears van and shelter, closed cases archived, per-address caps (D-56).
+**Last updated:** Dec 19, 2026 by Akshat's Claude session. Smaller audit fixes (D-57).
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
 

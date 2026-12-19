@@ -347,7 +347,10 @@ def handler(event, context):
     route = event.get("routeKey", "")
     cid = (event.get("pathParameters") or {}).get("id")
     try:
-        body = json.loads(event.get("body") or "{}")
+        raw = event.get("body") or "{}"
+        if event.get("isBase64Encoded"):  # API Gateway encodes bodies sent without a JSON content type
+            raw = base64.b64decode(raw).decode()
+        body = json.loads(raw)
         if not isinstance(body, dict):
             raise ValueError("body must be a JSON object")
         actor = _actor(event, body)
@@ -454,12 +457,14 @@ def handler(event, context):
                 raise ValueError("crew_id required")
             return _resp(200, S.claim_case(cid, crew_id=crew[:64]))
         if route == "POST /cases/{id}/transition":
-            _check_move(cid, str(body.get("to", "")), user, groups)
             to, reason = str(body.get("to", "")), body.get("reason")
+            if to not in store.ALLOWED_FROM:
+                raise ValueError(f"unknown state: {to[:40]}")
+            _check_move(cid, to, user, groups)
             reason = str(reason)[:200] if reason else None
             if to == "duplicate":  # must point at another case that stays open, so the people are never lost
                 of = body.get("of")
-                target = S.get_case(of) if isinstance(of, str) and of != cid else None
+                target = S.get_case(of) if isinstance(of, str) and ID_RE.match(of) and of != cid else None
                 if not target or target["state"] in store.CLOSED:
                     raise ValueError("duplicate needs `of`: another open case")
                 reason = f"same as {of}. {reason or ''}".strip()[:200]
