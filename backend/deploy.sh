@@ -19,5 +19,5 @@ sam package --s3-bucket "$BUCKET" --s3-prefix raat-rescue-ops --output-template-
 AWS_REGION=$REGION ../.venv/bin/python translate.py .aws-sam/packaged.yaml .aws-sam/cfn.json
 ROLE=$(aws iam get-role --role-name rro-cfn-deploy --query Role.Arn --output text)
 aws cloudformation deploy --template-file .aws-sam/cfn.json --stack-name raat-rescue-ops \
-  --capabilities CAPABILITY_IAM --role-arn "$ROLE" --region $REGION
+  --capabilities CAPABILITY_IAM --role-arn "$ROLE" --region $REGION --no-fail-on-empty-changeset
 aws cloudformation describe-stacks --stack-name raat-rescue-ops --region $REGION --query 'Stacks[0].Outputs' --output table

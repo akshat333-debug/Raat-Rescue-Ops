@@ -1,5 +1,6 @@
-# Checks every push and pull request: backend unit tests (moto, no AWS account needed), web lint and build.
-# No deploy here: that needs AWS access from GitHub, which is a separate decision (see decisions.md D-54).
+# Every push and pull request: backend unit tests (moto, no AWS account needed), web lint and build.
+# Pushes to main that pass both then deploy the stack and the site (D-55). AWS access is a role GitHub
+# assumes through OIDC (backend/iam/github-*.json): no stored keys, and only main of this repo can assume it.
 name: CI
 on:
   push:
@@ -33,3 +34,64 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+  deploy:
+    needs: [backend, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ap-southeast-2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements.txt
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+      - uses: actions/cache@v4  # the 48 MB AI layer is rebuilt only when its requirements change
+        with:
+          path: .build
+          key: ai-layer-${{ hashFiles('backend/layers/ai/requirements.txt') }}
+      - name: Deploy backend
+        run: backend/deploy.sh "${{ secrets.DEPLOY_BUCKET }}"
+      - name: Build site with the live settings
+        working-directory: web
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name raat-rescue-ops --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          VITE_MAP_KEY=$(aws location describe-key --key-name raat-rescue-ops-map --query Key --output text)
+          echo "::add-mask::$VITE_MAP_KEY"
+          export VITE_MAP_KEY VITE_API_URL=$(out ApiUrl) VITE_COGNITO_CLIENT_ID=$(out UserPoolClientId)
+          npm ci
+          npm run build
+      - name: Deploy site
+        working-directory: web
+        run: |
+          (cd dist && zip -qr ../site.zip .)
+          D=$(aws amplify create-deployment --app-id dfj1qn8mebo0c --branch-name main)
+          curl -sf -o /dev/null -T site.zip "$(jq -r .zipUploadUrl <<<"$D")"
+          J=$(jq -r .jobId <<<"$D")
+          aws amplify start-deployment --app-id dfj1qn8mebo0c --branch-name main --job-id "$J" >/dev/null
+          for i in $(seq 60); do
+            s=$(aws amplify get-job --app-id dfj1qn8mebo0c --branch-name main --job-id "$J" --query job.summary.status --output text)
+            echo "site: $s"
+            case $s in SUCCEED) exit 0 ;; FAILED|CANCELLED) exit 1 ;; esac
+            sleep 5
+          done
+          exit 1

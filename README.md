@@ -86,7 +86,11 @@ Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backen
 - **Morning report** is shown in the app only; email (SES) is not built.
 - **Intake accuracy (held-out TEST, 25 real voice notes, scored once):** Transcribe hi-IN + GLM-5 got count 25/25, gender 24/25, age group 25/25, flags exactly right 24/25, landmark within 300 m 14/23. Keyword-rules baseline on the same transcripts: 15/25, 17/25, 16/25, 15/25, 2/23. Notes are the team and families reading 40 staged situation cards (not spontaneous speech); labels were written before any recording. DEV (15 notes) was used to fix the prompt and pick the model. Details: [`eval/results.txt`](eval/results.txt), D-49.
 
+## CI/CD (GitHub Actions)
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml): every push and pull request runs the unit tests and the web lint and build. A push to `main` that passes both then deploys the stack (`backend/deploy.sh`) and the site (Amplify). GitHub reaches AWS through a role it assumes with OIDC ([`backend/iam/github-trust.json`](backend/iam/github-trust.json), [`github-deploy-policy.json`](backend/iam/github-deploy-policy.json)): no access keys are stored, only `main` of this repo can assume it, and it can touch only this stack, its artifact bucket, the Amplify app and the map key. The role ARN and bucket are repo secrets. See D-55.
+
 ## Hosting (Amplify Hosting, manual deploy)
+CI does this on every push to `main`; by hand:
 ```bash
 cd web && npm run build && (cd dist && zip -qr ../site.zip .)
 aws amplify create-deployment --region ap-southeast-2 --app-id <AmplifyAppId> --branch-name main   # gives jobId + zipUploadUrl

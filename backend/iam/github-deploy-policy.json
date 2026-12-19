@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "Stack", "Effect": "Allow",
+     "Action": ["cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents", "cloudformation:CreateChangeSet",
+                "cloudformation:DescribeChangeSet", "cloudformation:ExecuteChangeSet", "cloudformation:DeleteChangeSet",
+                "cloudformation:GetTemplateSummary"],
+     "Resource": "arn:aws:cloudformation:ap-southeast-2:ACCOUNT:stack/raat-rescue-ops/*"},
+    {"Sid": "Template", "Effect": "Allow", "Action": ["cloudformation:ValidateTemplate", "iam:ListPolicies"], "Resource": "*"},
+    {"Sid": "CfnRole", "Effect": "Allow", "Action": ["iam:GetRole", "iam:PassRole"], "Resource": "arn:aws:iam::ACCOUNT:role/rro-cfn-deploy"},
+    {"Sid": "Artifacts", "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:GetBucketLocation"],
+     "Resource": ["arn:aws:s3:::BUCKET", "arn:aws:s3:::BUCKET/*"]},
+    {"Sid": "Site", "Effect": "Allow", "Action": ["amplify:CreateDeployment", "amplify:StartDeployment", "amplify:GetJob"],
+     "Resource": "arn:aws:amplify:ap-southeast-2:ACCOUNT:apps/dfj1qn8mebo0c/branches/main*"},
+    {"Sid": "MapKey", "Effect": "Allow", "Action": "geo:DescribeKey", "Resource": "arn:aws:geo:ap-southeast-2:ACCOUNT:api-key/raat-rescue-ops-map"}
+  ]
+}
