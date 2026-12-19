@@ -194,9 +194,12 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .sheet { margin: 0; border-radius: 0; border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; min-height: 0; box-shadow: none; padding-top: 1rem; }
   .grip { display: none; }
 }
-.map-key { position: absolute; left: .6rem; bottom: .6rem; z-index: 1; display: flex; flex-wrap: wrap; gap: .25rem .7rem; max-width: calc(100% - 7rem);
-  list-style: none; margin: 0; padding: .4rem .7rem; font-size: .72rem; color: var(--mist); background: #0e1626cc; border: 1px solid var(--line);
-  border-radius: var(--r-sm); backdrop-filter: blur(6px); }
+.map-key { position: absolute; left: .6rem; bottom: .6rem; z-index: 1; max-width: calc(100% - 7rem); font-size: .72rem; color: var(--mist);
+  background: #0e1626cc; border: 1px solid var(--line); border-radius: var(--r-sm); backdrop-filter: blur(6px); }
+.map-key summary { cursor: pointer; padding: .35rem .7rem; font-weight: 600; }
+.map-key[open] summary { display: none; }
+@media (max-width: 640px) { .map-key[open] summary { display: block; padding-bottom: 0; } }
+.map-key ul { display: flex; flex-wrap: wrap; gap: .25rem .7rem; list-style: none; margin: 0; padding: .4rem .7rem; }
 .map-key li::before { content: ''; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; margin-right: .3rem; background: var(--c); }
 .map-key li.dash::before { width: .9rem; height: 0; border-radius: 0; border-top: 2px dashed var(--lamp); background: none; vertical-align: middle; }
 @media (max-width: 959px) { .map-key { bottom: 2rem; } }
@@ -346,3 +349,5 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 button.primary:disabled { opacity: 1; background: var(--fog-2); border-color: var(--line); color: var(--dim); box-shadow: none; }
 .tools .tool { white-space: nowrap; padding: .55rem .7rem; }
+/* while a reason is being picked, the card's other buttons step aside so the choice is unambiguous */
+.actions:has(> .reason) > :not(.reason) { display: none; }

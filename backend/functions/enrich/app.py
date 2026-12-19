@@ -10,12 +10,13 @@ import uuid
 
 import boto3
 
-from shared import extract, rules, store
+from shared import extract, geo, rules, store
 
 BUCKET = os.environ["DATA_BUCKET"]
 S3 = boto3.client("s3")
 TRANSCRIBE = boto3.client("transcribe")
 REKOGNITION = boto3.client("rekognition")
+PLACES = boto3.client("geo-places")
 S = store.CaseStore(S3, BUCKET)
 MODEL = None  # built on first use (cold start stays fast for cases with no text)
 METEO = ("https://api.open-meteo.com/v1/forecast?latitude={lat:.3f}&longitude={lon:.3f}"
@@ -100,6 +101,11 @@ def handler(event, context):
     except Exception as e:  # keep going: rules still set a priority from what we have
         print("enrichment step failed:", repr(e))
         fields["enrich_error"] = str(e)[:200]
+    if not (case.get("landmark") or fields.get("landmark")):  # GPS only: name the nearest street for the crew
+        try:
+            fields["near"] = geo.near(PLACES, case["lat"], case["lon"])
+        except Exception as e:
+            print("reverse geocode failed:", repr(e))
     flags = set(fields.get("flags", []))
     flags |= {g for g in ("elderly", "child") if fields.get("age_group") == g}
     fields["flags"] = sorted(flags)

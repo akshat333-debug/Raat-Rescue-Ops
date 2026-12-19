@@ -145,7 +145,10 @@ export default function CaseMap({ cases, focus }) {
         <button type="button" aria-label="Show all cases" title="Show all cases" disabled={!ready || !cases.length}
           onClick={() => fit(cases.filter((c) => c.lat != null))}><Maximize2 size={18} /></button>
       </div>
-      <ul className="map-key" aria-label="Map key">
+      {/* folded on phones, where the key would cover a third of the map */}
+      <details className="map-key" open={!matchMedia('(max-width: 640px)').matches}>
+        <summary>Map key</summary>
+        <ul>
         <li style={{ '--c': '#ff5c4d' }}>Urgent</li>
         <li style={{ '--c': '#ffb23f' }}>High</li>
         <li style={{ '--c': '#eef3fb' }}>Normal</li>
@@ -153,7 +156,8 @@ export default function CaseMap({ cases, focus }) {
         <li style={{ '--c': '#46d39a' }}>Shelter with beds</li>
         <li style={{ '--c': '#9b3a44' }}>Full</li>
         <li style={{ '--c': '#66738f' }}>No count</li>
-      </ul>
+        </ul>
+      </details>
     </>
   )
 }

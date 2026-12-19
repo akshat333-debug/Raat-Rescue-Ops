@@ -42,7 +42,7 @@ Delhi has about 10,000 empty shelter beds on a winter night, yet every winter un
 - `backend/`: AWS SAM app (`template.yaml`), Python Lambdas in `functions/`, shared logic in `shared/`.
 - `web/`: React + Vite app with the four role screens.
 - `eval/`: intake extraction evaluation on real recorded voice notes (see `eval/README.md`).
-- `tests/`: unit tests (90, standard library `unittest` with `moto` for S3).
+- `tests/`: unit tests (93, standard library `unittest` with `moto` for S3).
 - `docs/`: architecture, demo and video scripts.
 - `data/`: parsed DUSIB shelter CSVs (names, capacity, nightly counts only).
 
@@ -77,7 +77,7 @@ Test users: `van-7` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backen
 
 ## Known limits (honest list)
 - **Live updates:** screens refresh every 5 s (polling), not pushed (`web/src/App.jsx`). Fine for 15 vans; AppSync would replace it.
-- **Open list:** one S3 read per open case (`backend/shared/store.py`). Fine for a few hundred cases a night; an index object would be next.
+- **Open list:** one S3 read per stored case, in parallel (`backend/shared/store.py`); about 0.5 s with 50 cases. Closed cases are still read, so it slows as cases pile up; an index object would be next.
 - **Caretakers** are tied to one shelter by the control room; the API refuses a caretaker acting on a case going elsewhere. Assignments are kept in S3, not in Cognito.
 - **Spotter reports are public** (no login, by design: anyone can report). They are throttled and capped per day (see *Try it*); there is no other abuse filter, and the coordinator cancels false reports.
 - **Shelter beds** come from DUSIB's daily public report, so spare-bed counts can be a day old. The date is shown next to every count.

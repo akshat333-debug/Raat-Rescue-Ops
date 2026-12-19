@@ -49,7 +49,7 @@ function useCases() {
   const [loaded, setLoaded] = useState(false)
   const seen = useRef(null) // case_id -> state at the last poll; null before the first load
   const reload = useCallback(() => {
-    api('/cases').then((c) => {
+    return api('/cases').then((c) => {
       const before = seen.current
       seen.current = Object.fromEntries(c.map((x) => [x.case_id, x.state]))
       if (before) {
@@ -460,8 +460,8 @@ const checkNote = (c) => {
 }
 const mins = (m) => (m < 1 ? '<1' : `${Math.round(m)}`)
 
-function CaseCard({ c, actions, onFocus, focused }) {
-  const place = c.landmark_match || c.landmark || 'Reported by GPS'
+function CaseCard({ c, actions, onFocus, focused, role }) {
+  const place = c.landmark_match || c.landmark || (c.near ? `Near ${c.near}` : 'Reported by GPS')
   return (
     <motion.li layout={!still} {...rise} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
       className={`case ${c.priority || 'new'}${focused ? ' focused' : ''}`} id={`case-${c.case_id}`}>
@@ -477,7 +477,7 @@ function CaseCard({ c, actions, onFocus, focused }) {
       {c.state !== 'reported' && <Who c={c} />}
       <Rail key={c.state} state={c.state} />
       {SIDE_NOTE[c.state] && <p className="side">{SIDE_NOTE[c.state]}</p>}
-      {c.state === 'picked_up' && <p className="muted small">The shelter confirms arrival on its screen.</p>}
+      {c.state === 'picked_up' && role !== 'caretaker' && <p className="muted small">The shelter confirms arrival on its screen.</p>}
       {['refused', 'recheck_scheduled'].includes(c.state) && c.recheck_note && (
         <p className="muted small">{c.recheck_note}{c.blanket_given ? '. Blanket given.' : ''}</p>
       )}
@@ -516,7 +516,7 @@ function CaseCard({ c, actions, onFocus, focused }) {
   )
 }
 
-function CaseList({ cases, actions, empty, onFocus, title, focusId }) {
+function CaseList({ cases, actions, empty, onFocus, title, focusId, role }) {
   if (!cases.length) return empty ? <p className="empty">{empty}</p> : null
   return (
     <>
@@ -524,7 +524,7 @@ function CaseList({ cases, actions, empty, onFocus, title, focusId }) {
       <ul className="cases">
         <AnimatePresence initial={false} mode="popLayout">
           {[...cases].sort(byPriority).map((c) => (
-            <CaseCard key={c.case_id} c={c} actions={actions} onFocus={onFocus} focused={focusId === c.case_id} />
+            <CaseCard key={c.case_id} c={c} actions={actions} onFocus={onFocus} focused={focusId === c.case_id} role={role} />
           ))}
         </AnimatePresence>
       </ul>
@@ -753,7 +753,10 @@ function Board({ role, user }) {
   // claim, then let the rules pick a shelter and a backup on real road times
   const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: crew } }) // API ignores it for crews
     .then(() => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} }))
-    .then(reload, (e) => setError(e.message))
+    .then(reload)
+    // the card moves up to "Your cases": follow it
+    .then(() => requestAnimationFrame(() => document.getElementById(`case-${c.case_id}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })),
+      (e) => setError(e.message))
   function planRoute() {
     const send = (lat, lon) => api(`/crews/${crew}/route`, { method: 'POST', body: { lat, lon, seats: 6 } })
       .then(setRoute, (e) => setError(e.message))
@@ -802,7 +805,7 @@ function Board({ role, user }) {
   const mapCases = role === 'caretaker' && mine ? incoming : cases
   const mineNow = cases.filter((c) => c.crew_id === crew && !['reported', 'triaged'].includes(c.state))
   const waiting = cases.filter((c) => ['reported', 'triaged'].includes(c.state))
-  const list = { actions, onFocus: showOnMap, focusId: focus?.case_id }
+  const list = { actions, onFocus: showOnMap, focusId: focus?.case_id, role }
   return (
     <div className="stage">
       <div className="stage-map"><CaseMap cases={mapCases} focus={focus} /></div>

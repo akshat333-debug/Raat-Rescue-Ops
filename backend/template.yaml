@@ -92,6 +92,7 @@ Resources:
     Properties:
       CodeUri: .
       Handler: functions/api/app.handler
+      MemorySize: 512  # more CPU: the board reads every case in parallel each poll
       Environment:
         Variables:
           DATA_BUCKET: !Ref DataBucket
@@ -194,6 +195,9 @@ Resources:
             - Effect: Allow
               Action: rekognition:DetectFaces
               Resource: "*"
+            - Effect: Allow
+              Action: geo-places:ReverseGeocode
+              Resource: !Sub "arn:aws:geo-places:${AWS::Region}::provider/default"
             - Effect: Allow
               Action: bedrock-mantle:CreateInference
               Resource: !Sub "arn:aws:bedrock-mantle:${AWS::Region}:${AWS::AccountId}:project/*"

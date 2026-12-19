@@ -83,5 +83,29 @@ class ReportWithPickedPlaceTest(unittest.TestCase):
         self.assertNotIn("photo_check", r)
 
 
+class NearTest(unittest.TestCase):
+    def test_names_street_and_area(self):
+        class C:
+            def reverse_geocode(self, **kw):
+                self.kw = kw
+                return {"ResultItems": [{"Title": "Natyanand Marg", "PlaceType": "Street", "Address": {"District": "Kashmere Gate"}}]}
+        c = C()
+        self.assertEqual(geo.near(c, 28.6679, 77.2256), "Natyanand Marg, Kashmere Gate")
+        self.assertEqual(c.kw["QueryPosition"], [77.2256, 28.6679])  # lon first
+
+    def test_address_point_uses_area_not_full_address_line(self):
+        class C:
+            def reverse_geocode(self, **kw):
+                return {"ResultItems": [{"Title": "400, Old Delhi, Pahar Ganj, Delhi 110055, India", "PlaceType": "PointAddress",
+                                         "Address": {"District": "Pahar Ganj", "SubDistrict": "Old Delhi"}}]}
+        self.assertEqual(geo.near(C(), 28.6448, 77.2167), "Old Delhi, Pahar Ganj")
+
+    def test_nothing_found(self):
+        class C:
+            def reverse_geocode(self, **kw):
+                return {"ResultItems": []}
+        self.assertIsNone(geo.near(C(), 28.6, 77.2))
+
+
 if __name__ == "__main__":
     unittest.main()

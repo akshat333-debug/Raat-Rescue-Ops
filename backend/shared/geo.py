@@ -34,3 +34,14 @@ def places(client, text, n=5):
         area = [x for x in (a.get("District"), a.get("SubDistrict")) if x and x not in i.get("Title", "")]
         out.append({"name": i.get("Title", ""), "area": ", ".join(area), "lat": lat, "lon": lon})
     return out
+
+
+def near(client, lat, lon):
+    """'Street, area' of the nearest address, for GPS-only reports, so crews get a name and not just a dot."""
+    items = client.reverse_geocode(QueryPosition=[lon, lat], MaxResults=1).get("ResultItems", [])
+    if not items:
+        return None
+    i, a = items[0], items[0].get("Address", {})
+    # a street result's title is the street; an address point's title is the whole address line, too long for a card
+    first = i.get("Title") if i.get("PlaceType") == "Street" else a.get("Street") or a.get("SubDistrict")
+    return ", ".join(dict.fromkeys(p for p in (first, a.get("District")) if p)) or None

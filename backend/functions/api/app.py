@@ -22,13 +22,14 @@ import re
 import uuid
 
 import boto3
+from botocore.config import Config
 
 from datetime import datetime, timedelta, timezone
 
 from shared import demo, geo, ops, quota, roads, rules, store
 
 BUCKET = os.environ["DATA_BUCKET"]
-S3 = boto3.client("s3")
+S3 = boto3.client("s3", config=Config(max_pool_connections=16))  # matches the store's 16 parallel reads
 S = store.CaseStore(S3, BUCKET)
 PLACES = boto3.client("geo-places")
 LAMBDA = boto3.client("lambda")

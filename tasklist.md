@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 19, 2026, ~00:00 IST by Akshat's Claude session. Photo face blur and tag check, map-first redesign, live (D-51).
+**Last updated:** Dec 19, 2026 by Akshat's Claude session. Shelter and phone screens checked live; nearest-street names, faster board (D-52).
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
 

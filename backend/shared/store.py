@@ -6,6 +6,7 @@ we raise Conflict, so a state change and its audit entry always land together (D
 """
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from botocore.exceptions import ClientError
@@ -126,20 +127,21 @@ class CaseStore:
         case, _ = self._read(case_id)
         return case["events"] if case else []
 
+    def _read_all(self):
+        """Every stored case, read in parallel (boto3 clients are thread-safe)."""
+        ids = [obj["Key"][len(PREFIX):-len(".json")]
+               for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=PREFIX)
+               for obj in page.get("Contents", [])]
+        with ThreadPoolExecutor(16) as pool:
+            return [case for case, _ in pool.map(self._read, ids) if case]
+
     def list_open(self):
-        # shortcut: one GET per case, fine for a few hundred cases a night; keep an index object if it grows
-        out = []
-        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=PREFIX):
-            for obj in page.get("Contents", []):
-                case, _ = self._read(obj["Key"][len(PREFIX):-len(".json")])
-                if case and case["state"] not in CLOSED:
-                    out.append(self._public(case))
-        return out
+        # shortcut: one GET per stored case (in parallel), fine for a few thousand; keep an index object if it grows
+        return [self._public(c) for c in self._read_all() if c["state"] not in CLOSED]
 
     def all_cases(self):
-        """Every case with its event log (morning report). Same one-GET-per-case shortcut as list_open."""
-        return [case for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=PREFIX)
-                for obj in page.get("Contents", []) if (case := self._read(obj["Key"][len(PREFIX):-len(".json")])[0])]
+        """Every case with its event log (morning report)."""
+        return self._read_all()
 
     def create_case(self, report, actor):
         at = now()
