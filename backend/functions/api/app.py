@@ -473,7 +473,7 @@ def handler(event, context):
         if route == "GET /vans":  # the control room picks which van to send
             _require(groups)
             held = Counter(c.get("crew_id") for c in S.list_open() if c["state"] in VAN_HOLDS)
-            return _resp(200, [{"van": v, "cases": held[v]} for v in sorted(_vans(), key=lambda v: (len(v), v))]  # van-7 before van-10)
+            return _resp(200, [{"van": v, "cases": held[v]} for v in sorted(_vans(), key=lambda v: (len(v), v))])  # van-7 before van-10
         if route in ("GET /cases", "GET /cases/{id}"):
             _require(groups, "crew", "caretaker")
         # a caretaker sees only the people heading to their own shelter; vans and the control room see all
