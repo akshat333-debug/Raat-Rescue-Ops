@@ -60,7 +60,7 @@ def blur_faces(key):
     from PIL import Image, ImageFilter  # in the AI layer; imported only when there is a face
 
     obj = S3.get_object(Bucket=BUCKET, Key=key)
-    img = Image.open(io.BytesIO(obj["Body"].read()))
+    img = Image.open(io.BytesIO(obj["Body"].read()), formats=["JPEG", "PNG", "WEBP"])  # uploads allow these only
     fmt = img.format or "JPEG"
     img = img.convert("RGB")
     w, h = img.size
@@ -82,6 +82,8 @@ def handler(event, context):
     global MODEL
     cid = event["case_id"]
     case = S.get_case(cid)
+    if case["state"] in store.CLOSED:  # closed before enrichment ran: nothing left to decide
+        return {"case_id": cid, "skipped": case["state"]}
     fields, text = {}, case.get("text", "")
     if case.get("photo_key"):
         try:

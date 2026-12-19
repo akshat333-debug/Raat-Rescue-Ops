@@ -72,6 +72,16 @@ def _spend(name):
         raise OverQuota(name)
 
 
+PER_IP = {"public_report": 20, "uploads": 40}  # one phone or script can't use up everyone's daily limit
+
+
+def _spend_public(name, event):
+    ip = event.get("requestContext", {}).get("http", {}).get("sourceIp", "unknown")
+    if not quota.spend(S3, BUCKET, f"ip-{name}-{ip}", limit=PER_IP[name]):
+        raise OverQuota(name)
+    _spend(name)
+
+
 def _assigned(user):
     """Shelter id a coordinator assigned this caretaker to, or None."""
     try:
@@ -343,8 +353,9 @@ def handler(event, context):
         actor = _actor(event, body)
         user, groups = _identity(event)
         if route == "POST /cases":
-            _spend("public_report")  # public route: every report counts
-            case = S.create_case({**_report(body), **_media(body)}, actor=actor)
+            report = {**_report(body), **_media(body)}  # validate first: rejected requests cost no quota
+            _spend_public("public_report", event)
+            case = S.create_case(report, actor=actor)
             LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
                           Payload=json.dumps({"case_id": case["case_id"]}).encode())
             return _resp(201, case)
@@ -373,7 +384,9 @@ def handler(event, context):
                                           OutputFormat="mp3")["AudioStream"].read()
             return _resp(200, {"text": text, "mp3_base64": base64.b64encode(mp3).decode()})
         if route == "POST /uploads":
-            return _resp(200, _upload(body))
+            post = _upload(body)  # validates kind and type before any quota is spent
+            _spend_public("uploads", event)
+            return _resp(200, post)
         if route == "GET /places":  # public: spotters pick their landmark before sending
             q = ((event.get("queryStringParameters") or {}).get("q") or "").strip()
             if not q or len(q) > 200:

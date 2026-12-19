@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 # AI deps for the enrich Lambda, as linux arm64 wheels (sam build would fetch macOS ones)
 # reinstalled only when requirements change, so an unchanged layer is not re-uploaded (48 MB)
 if ! cmp -s layers/ai/requirements.txt ../.build/ai-layer.req; then
-  rm -rf ../.build/ai-layer && ../.venv/bin/pip install -q --platform manylinux2014_aarch64 --python-version 3.12 \
+  rm -rf ../.build/ai-layer && ../.venv/bin/pip install -q --platform manylinux2014_aarch64 --platform manylinux_2_28_aarch64 --python-version 3.12 \
     --only-binary=:all: -r layers/ai/requirements.txt -t ../.build/ai-layer/python
   cp layers/ai/requirements.txt ../.build/ai-layer.req
 fi

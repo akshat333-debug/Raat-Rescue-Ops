@@ -36,6 +36,15 @@ class RolesTest(unittest.TestCase):
     def call(self, *a, **k):
         return self.app.handler(ev(*a, **k), None)["statusCode"]
 
+    def test_one_address_cannot_use_up_the_public_report_limit(self):
+        e = lambda: {**ev("POST /cases", body={"lat": 28.5672, "lon": 77.21, "text": "x"}),
+                     "requestContext": {"http": {"sourceIp": "203.0.113.9"}}}
+        self.app.LAMBDA = type("L", (), {"invoke": staticmethod(lambda **k: None)})()
+        codes = [self.app.handler(e(), None)["statusCode"] for _ in range(21)]
+        self.assertEqual((codes[:20].count(201), codes[20]), (20, 429))
+        bad = {**e(), "body": json.dumps({"lat": "x"})}
+        self.assertEqual(self.app.handler(bad, None)["statusCode"], 400)  # rejected before any quota is spent
+
     def test_board_needs_a_staff_login(self):
         self.assertEqual(self.call("GET /cases"), 403)
         self.assertEqual(self.call("GET /cases", "van-7", "[crew]"), 200)

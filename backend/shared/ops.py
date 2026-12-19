@@ -82,7 +82,7 @@ def crew_instruction(case):
     flags = [HINDI_FLAGS[f] for f in case.get("flags", []) if f in HINDI_FLAGS]
     if flags:
         parts.append(", ".join(flags) + "।")
-    where = case.get("landmark") or case.get("text") or case.get("transcript")
+    where = case.get("landmark") or case.get("near") or case.get("text") or case.get("transcript")
     if where:
         parts.append(f"जगह: {where[:150]}।")
     for label, key in (("ले जाना है", "destination"), ("बैकअप", "backup")):

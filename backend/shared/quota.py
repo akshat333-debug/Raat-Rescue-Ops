@@ -10,11 +10,11 @@ from datetime import datetime, timedelta, timezone
 from botocore.exceptions import ClientError
 
 IST = timezone(timedelta(hours=5, minutes=30))
-LIMITS = {"public_report": 200, "places": 1000, "staff_paid": 1000, "agent": 150, "morning_report": 30}
+LIMITS = {"public_report": 200, "uploads": 400, "places": 1000, "staff_paid": 1000, "agent": 150, "morning_report": 30}
 
 
-def spend(s3, bucket, name, tries=5):
-    """Count one call against today's limit for `name`. False once the limit is used up."""
+def spend(s3, bucket, name, tries=5, limit=None):
+    """Count one call against today's limit for `name` (LIMITS, or `limit`). False once the limit is used up."""
     key = f"quota/{name}-{datetime.now(IST).date().isoformat()}.json"
     for _ in range(tries):
         try:
@@ -24,7 +24,7 @@ def spend(s3, bucket, name, tries=5):
             if e.response["Error"]["Code"] not in ("NoSuchKey", "404"):
                 raise
             n, cond = 0, {"IfNoneMatch": "*"}
-        if n >= LIMITS[name]:
+        if n >= (limit or LIMITS[name]):
             return False
         try:
             s3.put_object(Bucket=bucket, Key=key, Body=json.dumps({"n": n + 1}).encode(), **cond)

@@ -36,6 +36,7 @@ export default function CaseMap({ cases, focus }) {
   const [ready, setReady] = useState(false)
   const [tilt, setTilt] = useState(false)
   const fitted = useRef(false)
+  const lively = useRef(false) // anything to animate: an urgent case or a van on its way
 
   useEffect(() => {
     if (!KEY) return
@@ -83,16 +84,19 @@ export default function CaseMap({ cases, focus }) {
         const DASH = [[0, 4, 3], [.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, .5], [3, 4, 0],
           [0, .5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, .5]]
         let step = -1
-        const beat = (t) => {
+        // ~10 frames a second, and none while nothing moves or the tab is hidden: crew phones last the night
+        const beat = () => {
           if (!map.current) return
+          setTimeout(beat, 100)
+          if (!lively.current || document.hidden) return
+          const t = performance.now()
           const k = (Math.sin((t - t0) / 450) + 1) / 2
           m.setPaintProperty('pulse', 'circle-radius', 10 + 12 * k)
           m.setPaintProperty('pulse', 'circle-opacity', .35 - .25 * k)
-          const s = Math.floor((t - t0) / 60) % DASH.length
+          const s = Math.floor((t - t0) / 100) % DASH.length
           if (s !== step) { step = s; m.setPaintProperty('routes', 'line-dasharray', DASH[s]) }
-          requestAnimationFrame(beat)
         }
-        requestAnimationFrame(beat)
+        beat()
       }
       for (const layer of ['shelters', 'cases'])
         m.on('click', layer, (e) => new maplibregl.Popup().setLngLat(e.lngLat).setText(e.features[0].properties.label).addTo(m))
@@ -106,7 +110,9 @@ export default function CaseMap({ cases, focus }) {
     map.current.getSource('cases').setData(points(cases, (c) => ({
       priority: c.priority, label: `${c.priority || 'new'}, ${c.state.replaceAll('_', ' ')}: ${c.text || c.transcript || 'voice note'}`,
     })))
-    map.current.getSource('routes').setData(lines(cases))
+    const routes = lines(cases)
+    map.current.getSource('routes').setData(routes)
+    lively.current = routes.features.length > 0 || cases.some((c) => c.priority === 'urgent')
     const pts = cases.filter((c) => c.lat != null)
     if (!fitted.current && pts.length) { // first load: frame every open case
       fitted.current = true

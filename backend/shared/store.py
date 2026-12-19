@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from botocore.exceptions import ClientError
 
 PREFIX = "cases/"
+ARCHIVE = "closed/"  # closed cases move here, so the board reads only open ones
+REQUEUE_CLEARS = ("crew_id", "destination", "backup")  # back in the queue: no van holds it, no shelter expects it
 PROTECTED = {"case_id", "state", "events", "notes", "crew_id", "created_at", "created_by", "updated_at"}
 
 
@@ -56,15 +58,25 @@ class CaseStore:
     def _key(self, case_id):
         return f"{PREFIX}{case_id}.json"
 
-    def _read(self, case_id):
-        """(case, etag), or (None, None) if there is no such case."""
-        try:
-            obj = self.s3.get_object(Bucket=self.bucket, Key=self._key(case_id))
-        except ClientError as e:
-            if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
-                return None, None
-            raise
-        return json.loads(obj["Body"].read()), obj["ETag"]
+    def _read(self, case_id, prefixes=(PREFIX, ARCHIVE)):
+        """(case, etag), or (None, None) if there is no such case. Open cases first, then the archive."""
+        for prefix in prefixes:
+            try:
+                obj = self.s3.get_object(Bucket=self.bucket, Key=f"{prefix}{case_id}.json")
+            except ClientError as e:
+                if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
+                    continue
+                raise
+            return json.loads(obj["Body"].read()), obj["ETag"]
+        return None, None
+
+    def _archive(self, case):
+        """Copy a closed case to the archive, then drop the open copy. A crash in between leaves a closed case
+        under cases/, which list_open skips anyway."""
+        cid = case["case_id"]
+        self.s3.put_object(Bucket=self.bucket, Key=f"{ARCHIVE}{cid}.json", Body=json.dumps(case).encode(),
+                           ContentType="application/json")
+        self.s3.delete_object(Bucket=self.bucket, Key=self._key(cid))
 
     def _write(self, case, **cond):
         try:
@@ -76,15 +88,20 @@ class CaseStore:
             raise
 
     def _move(self, case_id, from_states, to_state, actor, extra=None, reason=None):
-        case, etag = self._read(case_id)
+        case, etag = self._read(case_id, (PREFIX,))
         if case is None or case["state"] not in from_states:
             raise Conflict(f"{case_id}: not in {from_states}")
         at = now()
         event = {"at": at, "to": to_state, "from": case["state"], "actor": actor,
                  **({"reason": reason} if reason else {})}
         case.update({"state": to_state, "updated_at": at, **(extra or {})})
+        if to_state == "triaged":
+            for k in REQUEUE_CLEARS:
+                case.pop(k, None)
         case["events"].append(event)
         self._write(case, IfMatch=etag)
+        if to_state in CLOSED:
+            self._archive(case)
         return self._public(case)
 
     @staticmethod
@@ -108,9 +125,9 @@ class CaseStore:
         (a crew may have claimed it already). Retries if a crew wrote in between."""
         fields = {k: v for k, v in fields.items() if k not in PROTECTED}
         for _ in range(tries):
-            case, etag = self._read(case_id)
-            if case is None:
-                raise InvalidTransition(f"no case {case_id}")
+            case, etag = self._read(case_id, (PREFIX,))
+            if case is None:  # gone, or closed and archived before enrichment finished
+                raise InvalidTransition(f"no open case {case_id}")
             at = now()
             to = "triaged" if case["state"] == "reported" else case["state"]
             case.update({**fields, "state": to, "updated_at": at})
@@ -126,7 +143,7 @@ class CaseStore:
     def add_note(self, case_id, text, actor, limit=5, tries=3):
         """Reporter's update for the crew ("moved to the bus stop"). Keeps the state; refused once the case is closed."""
         for _ in range(tries):
-            case, etag = self._read(case_id)
+            case, etag = self._read(case_id, (PREFIX,))
             if case is None or case["state"] in CLOSED:
                 raise InvalidTransition(f"{case and case['state']}: no notes on a closed case")
             notes = case.get("notes", [])
@@ -146,21 +163,21 @@ class CaseStore:
         case, _ = self._read(case_id)
         return case["events"] if case else []
 
-    def _read_all(self):
-        """Every stored case, read in parallel (boto3 clients are thread-safe)."""
-        ids = [obj["Key"][len(PREFIX):-len(".json")]
-               for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=PREFIX)
+    def _read_all(self, prefix):
+        """Every case under `prefix`, read in parallel (boto3 clients are thread-safe)."""
+        ids = [obj["Key"][len(prefix):-len(".json")]
+               for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix)
                for obj in page.get("Contents", [])]
         with ThreadPoolExecutor(16) as pool:
-            return [case for case, _ in pool.map(self._read, ids) if case]
+            return [case for case, _ in pool.map(lambda i: self._read(i, (prefix,)), ids) if case]
 
     def list_open(self):
-        # shortcut: one GET per stored case (in parallel), fine for a few thousand; keep an index object if it grows
-        return [self._public(c) for c in self._read_all() if c["state"] not in CLOSED]
+        # shortcut: one GET per open case (closed ones are archived); fine for a few hundred open at once
+        return [self._public(c) for c in self._read_all(PREFIX) if c["state"] not in CLOSED]
 
     def all_cases(self):
-        """Every case with its event log (morning report)."""
-        return self._read_all()
+        """Every case, open and archived, with its event log (morning report, once a day)."""
+        return self._read_all(PREFIX) + self._read_all(ARCHIVE)
 
     def create_case(self, report, actor):
         at = now()

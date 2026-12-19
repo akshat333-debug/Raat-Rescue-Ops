@@ -80,6 +80,24 @@ class CaseStoreTest(unittest.TestCase):
         self.assertEqual((got["state"], got["priority"], got["crew_id"]), ("claimed", "urgent", "van-7"))
         self.assertEqual([e["to"] for e in self.s.history(cid)], ["claimed", "enriched"])
 
+    def test_back_in_the_queue_forgets_the_van_and_shelter(self):
+        cid = self.report()["case_id"]
+        self.s.claim_case(cid, crew_id="van-7")
+        self.s.enrich(cid, {"destination": {"shelter_id": "854"}, "backup": {"shelter_id": "161"}}, actor="rules")
+        got = self.s.transition(cid, "triaged", actor="van-7", reason="van is full")
+        self.assertEqual([got.get(k) for k in ("crew_id", "destination", "backup")], [None, None, None])
+        self.assertNotIn("crew_id", self.s.get_case(cid))
+
+    def test_closed_case_is_archived_but_still_readable(self):
+        cid = self.report()["case_id"]
+        self.s.transition(cid, "cancelled", actor="coordinator")
+        keys = [o["Key"] for o in self.s.s3.list_objects_v2(Bucket="rro-data")["Contents"]]
+        self.assertEqual(keys, [f"closed/{cid}.json"])
+        self.assertEqual(self.s.get_case(cid)["state"], "cancelled")
+        self.assertEqual([c["case_id"] for c in self.s.all_cases()], [cid])
+        with self.assertRaises(store.InvalidTransition):
+            self.s.add_note(cid, "x", actor="public:x")
+
 
 if __name__ == "__main__":
     unittest.main()

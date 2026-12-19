@@ -893,11 +893,12 @@ function Board({ role, user }) {
   useEffect(() => {
     if (role === 'caretaker' && !isCoord) api('/me').then((m) => setMine(m.shelter_id || ''), (e) => setError(e.message))
   }, [role, isCoord, setError])
-  const incoming = cases.filter((c) => c.destination?.shelter_id === mine)
+  const incoming = cases.filter((c) => c.destination?.shelter_id === mine && ['claimed', 'en_route', 'picked_up', 'rerouted'].includes(c.state))
   const shown = role === 'caretaker' && (mine || !isCoord) ? incoming : cases
   // claim, then let the rules pick a shelter and a backup on real road times
+  const findShelter = (c) => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} })
   const claim = (c) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: crew } }) // API ignores it for crews
-    .then(() => api(`/cases/${c.case_id}/destination`, { method: 'POST', body: {} }))
+    .then(() => findShelter(c).catch((e) => setError(`${e.message}: tap Find shelter to try again`)))
     .then(reload)
     // the card moves up to "Your cases": follow it
     .then(() => requestAnimationFrame(() => document.getElementById(`case-${c.case_id}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })),
@@ -913,10 +914,13 @@ function Board({ role, user }) {
     if (role === 'crew') {
       if (['reported', 'triaged'].includes(c.state))
         return <button className="primary" onClick={() => claim(c)}><Truck size={18} /> Take this case</button>
+      if (c.crew_id === crew && ['picked_up', 'rerouted'].includes(c.state) && c.destination)
+        return <a className="button primary" href={directions(c.destination)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions to {c.destination.name}</a>
       if (c.crew_id !== crew || !CREW_NEXT[c.state]) return null
       const next = CREW_NEXT[c.state]
       return (
         <>
+          {!c.destination && <button onClick={() => findShelter(c).then(reload, (e) => setError(e.message))}><House size={16} /> Find shelter</button>}
           <button className="primary" onClick={() => move(c, next.to)}><ChevronRight size={18} /> {next.label}</button>
           <a className="button" href={directions(c)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions</a>
           <Hear caseId={c.case_id} onError={setError} />
@@ -926,8 +930,6 @@ function Board({ role, user }) {
         </>
       )
     }
-    if (role === 'crew' && c.crew_id === crew && ['picked_up', 'rerouted'].includes(c.state) && c.destination)
-      return <a className="button" href={directions(c.destination)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions to {c.destination.name}</a>
     if (role === 'caretaker' && ['picked_up', 'rerouted'].includes(c.state))
       return (
         <>
