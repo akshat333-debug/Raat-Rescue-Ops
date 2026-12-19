@@ -369,8 +369,9 @@ function Tonight() {
       api('/shelters').catch(() => []),
     ]).then(([min, shelters]) => {
       const counted = shelters.filter((s) => s.spare_beds != null)
-      const latest = counted.reduce((m, s) => (s.night_date > m ? s.night_date : m), '')
-      const night = counted.filter((s) => s.night_date === latest)
+      // DUSIB's latest daily count, with tonight's figure where a shelter's caretaker has given one
+      const latest = counted.filter((s) => s.beds_from !== 'shelter').reduce((m, s) => (s.night_date > m ? s.night_date : m), '')
+      const night = counted.filter((s) => s.beds_from === 'shelter' || s.night_date === latest)
       setT({ min, beds: night.reduce((n, s) => n + Math.max(0, s.spare_beds), 0), shelters: night.length, latest })
     })
   }, [])
