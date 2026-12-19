@@ -11,6 +11,8 @@ POST /crews/{crew}/route         {"lat", "lon", "seats"} -> pickup order for thi
 GET  /cases/{id}/audio           Hindi voice instruction for the crew (Polly Kajal), text built in code
 GET  /track/{id}                 public: the reporter follows their case (state + shelter name only)
 POST /track/{id}/withdraw        public: the reporter withdraws (they left, got help) before a van takes it
+POST /track/{id}/note            public: the reporter adds an update for the crew {"text"} (up to 5, until closed)
+POST /shelters/{id}/beds         caretaker of that shelter: free beds now {"spare_beds"}; routing uses it tonight
 GET  /me                         who is signed in, and the shelter a caretaker is assigned to
 POST /staff/{user}/shelter       coordinator assigns a caretaker to a shelter {"shelter_id"}
 (scheduled, no route)            keep a few staged demo cases waiting on the board
@@ -211,7 +213,14 @@ def _with_urls(case):
 
 
 def _shelters():
-    return list(json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read()).values())
+    """DUSIB shelters, with tonight's free beds from the shelter's own caretaker where one has said (beds/{id}.json)."""
+    out = json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read())
+    today = datetime.now(IST).date().isoformat()
+    for o in S3.list_objects_v2(Bucket=BUCKET, Prefix="beds/").get("Contents", []):
+        sid, b = o["Key"][5:-5], json.loads(S3.get_object(Bucket=BUCKET, Key=o["Key"])["Body"].read())
+        if sid in out and b["night_date"] == today:  # yesterday's word from the caretaker is stale: DUSIB's count stands
+            out[sid].update(spare_beds=b["spare_beds"], night_date=today, beds_from="shelter", beds_at=b["at"])
+    return list(out.values())
 
 
 def _pick(case, start=None):
@@ -388,6 +397,26 @@ def handler(event, context):
                 raise store.InvalidTransition(f"{case['state']} -> cancelled ({why})")
             S.transition(cid, "cancelled", actor="public:reporter", reason=f"reporter: {str(body.get('reason') or 'withdrawn')[:100]}")
             return _resp(200, {"state": "cancelled"})
+        if route == "POST /track/{id}/note":  # the reporter tells the van what changed ("moved to the bus stop")
+            text = str(body.get("text") or "").strip()[:200]
+            if not ID_RE.match(cid or "") or not S.get_case(cid):
+                return _resp(404, {"error": "not found"})
+            if not text:
+                raise ValueError("text required")
+            S.add_note(cid, text, actor="public:reporter")
+            return _resp(200, {"ok": True})
+        if route == "POST /shelters/{id}/beds":  # the caretaker knows tonight's free beds better than DUSIB's daily count
+            _require(groups, "caretaker")
+            if cid not in {s["shelter_id"] for s in _shelters()}:
+                return _resp(404, {"error": "no such shelter"})
+            if "coordinator" not in groups and _assigned(user) != cid:
+                raise Forbidden("only this shelter's caretaker can set its beds")
+            n = body.get("spare_beds")
+            if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= 500:
+                raise ValueError("spare_beds must be a whole number from 0 to 500")
+            rec = {"spare_beds": n, "night_date": datetime.now(IST).date().isoformat(), "at": store.now(), "by": user}
+            S3.put_object(Bucket=BUCKET, Key=f"beds/{cid}.json", Body=json.dumps(rec).encode())
+            return _resp(200, rec)
         if route == "GET /me":
             return _resp(200, {"user": user, "groups": sorted(groups), "shelter_id": _assigned(user) if user else None})
         if route == "POST /staff/{user}/shelter":

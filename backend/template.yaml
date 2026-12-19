@@ -126,6 +126,8 @@ Resources:
         Transition: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/transition"}}
         Shelters: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /shelters, Auth: {Authorizer: NONE}}}  # public: spotters
         Track: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/track/{id}", Auth: {Authorizer: NONE}}}  # public: the reporter follows their case
+        Note: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/track/{id}/note", Auth: {Authorizer: NONE}}}  # public: the reporter adds an update
+        Beds: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/shelters/{id}/beds"}}  # caretaker: free beds now
         Withdraw: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/track/{id}/withdraw", Auth: {Authorizer: NONE}}}  # public: the reporter cancels before a van takes it
         Places: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /places, Auth: {Authorizer: NONE}}}  # public: spotters pick a landmark
         Uploads: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /uploads, Auth: {Authorizer: NONE}}}  # public: spotters

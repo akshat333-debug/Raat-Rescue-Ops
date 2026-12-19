@@ -33,6 +33,10 @@ const en = {
   waitTips: 'While you wait: if they agree, help them out of the wind and keep them talking. Do not give alcohol.',
   another: 'Report someone else', withdraw: 'They left or got help',
   withdrawWhy: 'What happened?', withdrawReasons: { left: 'They moved away', helped: 'Someone else helped them', mistake: 'I reported by mistake' },
+  walk: 'Can they walk? Nearest shelters with free beds',
+  nearLine: (k, b, p) => `${k} km away, ${b} free beds${p ? `, ${p}` : ''}`, go: 'Directions',
+  nearNote: 'Straight-line distance; bed counts are from the latest DUSIB report or the shelter itself. A van is still the safest way.',
+  noteLabel: 'Anything changed? Tell the van', notePh: 'e.g. moved to the bus stop opposite', noteSend: 'Send', noteSent: 'Sent. The van sees it on the case.',
   withdrawDo: 'Close my report', back: 'Back', mine: 'Your reports', locale: 'en-IN',
 }
 
@@ -69,6 +73,10 @@ const hi = {
   waitTips: 'इंतज़ार में: अगर वे राज़ी हों तो हवा से बचाएँ और बात करते रहें। शराब न दें।',
   another: 'किसी और की रिपोर्ट करें', withdraw: 'वे चले गए या मदद मिल गई',
   withdrawWhy: 'क्या हुआ?', withdrawReasons: { left: 'वे कहीं और चले गए', helped: 'किसी और ने मदद कर दी', mistake: 'गलती से रिपोर्ट हुई' },
+  walk: 'क्या वे चल सकते हैं? पास के रैन बसेरे जहाँ बिस्तर खाली हैं',
+  nearLine: (k, b, p) => `${k} किमी दूर, ${b} खाली बिस्तर${p ? `, ${p}` : ''}`, go: 'रास्ता देखें',
+  nearNote: 'सीधी दूरी; बिस्तरों की गिनती DUSIB की ताज़ा रिपोर्ट या शेल्टर से। वैन ही सबसे सुरक्षित है।',
+  noteLabel: 'कुछ बदला? वैन को बताएँ', notePh: 'जैसे सामने वाले बस स्टॉप पर चले गए', noteSend: 'भेजें', noteSent: 'भेज दिया। वैन इसे केस पर देखेगी।',
   withdrawDo: 'मेरी रिपोर्ट बंद करें', back: 'वापस', mine: 'आपकी रिपोर्टें', locale: 'hi-IN',
 }
 

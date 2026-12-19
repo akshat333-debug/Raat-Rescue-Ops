@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import {
   AlertTriangle, BedDouble, Bot, Camera, Check, ChevronRight, Clock, FileText, History as HistoryIcon, House,
-  Loader2, LocateFixed, LogOut, MapPin, Megaphone, Mic, Navigation, Phone, RadioTower, Route, Send, ShieldCheck, Square,
+  Loader2, LocateFixed, LogOut, MapPin, Megaphone, MessageSquare, Mic, Navigation, Phone, RadioTower, Route, Send, ShieldCheck, Square,
   Thermometer, Truck, Volume2, X,
 } from 'lucide-react'
 import { api, upload } from './api'
@@ -109,6 +109,56 @@ const loadReports = () => {
 const stageOf = (T, state) => state === 'delivered' ? T.safe : ['cancelled', 'duplicate'].includes(state) ? T.closed
   : T.steps[TRACK_AT.findIndex((s) => s.includes(state))] || T.steps[0]
 
+function Note({ id }) {
+  const T = useT()
+  const [text, setText] = useState('')
+  const [msg, setMsg] = useState('')
+  const send = (e) => {
+    e.preventDefault()
+    api(`/track/${id}/note`, { method: 'POST', body: { text } }).then(() => { setText(''); setMsg(T.noteSent) }, (e2) => setMsg(e2.message))
+  }
+  return (
+    <form className="note" onSubmit={send}>
+      <label htmlFor="note">{T.noteLabel}</label>
+      <div className="row">
+        <input id="note" value={text} onChange={(e) => { setText(e.target.value); setMsg('') }} maxLength={200} placeholder={T.notePh} />
+        <button disabled={!text.trim()}><Send size={16} /> {T.noteSend}</button>
+      </div>
+      {msg && <p className="hint" role="status">{msg}</p>}
+    </form>
+  )
+}
+
+const km = (a, b) => {
+  const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r
+  return 6371 * Math.hypot(x, y)
+}
+
+// for someone who can walk: the nearest shelters with free beds, straight-line distance
+function NearShelters({ pos }) {
+  const T = useT()
+  const [list, setList] = useState(null)
+  useEffect(() => {
+    if (pos) api('/shelters').then((l) => setList(l.filter((s) => s.spare_beds > 0).map((s) => ({ ...s, km: km(pos, s) }))
+      .filter((s) => s.km < 5).sort((a, b) => a.km - b.km).slice(0, 3)), () => {}) // walkable only
+  }, [pos])
+  if (!list?.length) return null
+  return (
+    <details className="near">
+      <summary><House size={18} /> {T.walk}</summary>
+      <ul>
+        {list.map((s) => (
+          <li key={s.shelter_id}>
+            <span><strong>{s.name}</strong><small>{T.nearLine(s.km.toFixed(1), s.spare_beds, s.purpose)}</small></span>
+            <a className="button" href={directions(s)} target="_blank" rel="noreferrer"><Navigation size={16} /> {T.go}</a>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">{T.nearNote}</p>
+    </details>
+  )
+}
+
 function MyReports({ reports, onOpen }) {
   const T = useT()
   const [states, setStates] = useState({})
@@ -179,6 +229,7 @@ function Track({ id, onDone }) {
           <p className="muted small">{T.stayNear} <a href="tel:112">112</a>.</p>
         </>
       )}
+      {!closed && at < 3 && <Note id={id} />}
       {at === 0 && !closed && (why === null
         ? <button className="link" onClick={() => setWhy('left')}><X size={15} /> {T.withdraw}</button>
         : (
@@ -390,6 +441,7 @@ function Spotter() {
       </motion.div>
       <MyReports reports={reports} onOpen={(id) => { localStorage.setItem('rro-track', id); setDone(id) }} />
       <Tonight />
+      <NearShelters pos={pos} />
       <a className="sos" href="tel:112"><Phone size={18} /> {T.sos} <strong>{T.sosCall}</strong></a>
 
       <fieldset className="step">
@@ -542,6 +594,11 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
       {c.state !== 'reported' && <Who c={c} />}
       <Rail key={c.state} state={c.state} />
       {SIDE_NOTE[c.state] && <p className="side">{SIDE_NOTE[c.state]}</p>}
+      {c.notes?.length > 0 && (
+        <ul className="notes" aria-label="Updates from the reporter">
+          {c.notes.map((n) => <li key={n.at}><MessageSquare size={14} /> <span>Reporter: {n.text}</span> <small>{ago(n.at)}</small></li>)}
+        </ul>
+      )}
       {stuck(c) && <p className="stuck"><AlertTriangle size={15} /> No update for {ago(c.updated_at).replace(' ago', '')}</p>}
       {c.state === 'picked_up' && role !== 'caretaker' && <p className="muted small">The shelter confirms arrival on its screen.</p>}
       {['refused', 'recheck_scheduled'].includes(c.state) && c.recheck_note && (
@@ -753,18 +810,40 @@ function Login({ onUser, role }) {
 
 // a caretaker works for the one shelter the control room assigned them to (checked by the API too);
 // the control room picks any shelter here to see its incoming list, and can assign a caretaker to it
+// the caretaker's count tonight beats DUSIB's daily one; routing uses it until midnight
+function Beds({ sid, onSaved }) {
+  const [n, setN] = useState('')
+  const [msg, setMsg] = useState('')
+  const save = (e) => {
+    e.preventDefault()
+    api(`/shelters/${sid}/beds`, { method: 'POST', body: { spare_beds: Number(n) } })
+      .then((r) => { onSaved(r); setN(''); setMsg(`Saved. Vans are sent using ${r.spare_beds} free beds tonight.`) }, (e2) => setMsg(e2.message))
+  }
+  return (
+    <form className="beds-now" onSubmit={save}>
+      <label htmlFor="beds">Free beds now</label>
+      <input id="beds" type="number" inputMode="numeric" min="0" max="500" value={n} onChange={(e) => setN(e.target.value)} />
+      <button className="primary" disabled={n === ''}>Save</button>
+      {msg && <p role="status" className="muted small">{msg}</p>}
+    </form>
+  )
+}
+
 function MyShelter({ value, onChange, assign, busy = [] }) {
   const [shelters, setShelters] = useState([])
   const [who, setWho] = useState('caretaker-1')
   const [msg, setMsg] = useState('')
   useEffect(() => { api('/shelters').then((l) => setShelters(l.sort((a, b) => a.name.localeCompare(b.name))), () => {}) }, [])
   const s = shelters.find((x) => x.shelter_id === value)
+  const saved = (r) => setShelters((l) => l.map((x) => x.shelter_id === value ? { ...x, ...r, beds_from: 'shelter', beds_at: r.at } : x))
   if (!assign)
     return (
       <div className="bar">
         <House size={20} />
-        {value ? <span><strong>{s?.name || value}</strong><small className="muted"> DUSIB no. {value}{s?.spare_beds != null && `, ${s.spare_beds} spare beds`}</small></span>
+        {value ? <span><strong>{s?.name || value}</strong><small className="muted"> DUSIB no. {value}{s?.spare_beds != null &&
+          `, ${s.spare_beds} free beds (${s.beds_from === 'shelter' ? `you, ${ago(s.beds_at)}` : `DUSIB count of ${s.night_date}`})`}</small></span>
           : <span>No shelter assigned to you yet. Ask the control room to assign one.</span>}
+        {value && <Beds sid={value} onSaved={saved} />}
       </div>
     )
   const send = () => api(`/staff/${encodeURIComponent(who)}/shelter`, { method: 'POST', body: { shelter_id: value } })

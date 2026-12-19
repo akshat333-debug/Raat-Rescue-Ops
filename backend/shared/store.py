@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from botocore.exceptions import ClientError
 
 PREFIX = "cases/"
-PROTECTED = {"case_id", "state", "events", "crew_id", "created_at", "created_by", "updated_at"}
+PROTECTED = {"case_id", "state", "events", "notes", "crew_id", "created_at", "created_by", "updated_at"}
 
 
 def now():
@@ -116,6 +116,25 @@ class CaseStore:
             case.update({**fields, "state": to, "updated_at": at})
             case["events"].append({"at": at, "to": to if to == "triaged" else note,
                                    "from": "reported" if to == "triaged" else to, "actor": actor})
+            try:
+                self._write(case, IfMatch=etag)
+                return self._public(case)
+            except Conflict:
+                continue
+        raise Conflict(case_id)
+
+    def add_note(self, case_id, text, actor, limit=5, tries=3):
+        """Reporter's update for the crew ("moved to the bus stop"). Keeps the state; refused once the case is closed."""
+        for _ in range(tries):
+            case, etag = self._read(case_id)
+            if case is None or case["state"] in CLOSED:
+                raise InvalidTransition(f"{case and case['state']}: no notes on a closed case")
+            notes = case.get("notes", [])
+            if len(notes) >= limit:
+                raise ValueError(f"at most {limit} updates per report")
+            at = now()
+            case.update(notes=notes + [{"at": at, "text": text}], updated_at=at)
+            case["events"].append({"at": at, "to": "reporter note", "from": case["state"], "actor": actor})
             try:
                 self._write(case, IfMatch=etag)
                 return self._public(case)
