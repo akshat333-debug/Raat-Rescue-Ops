@@ -99,6 +99,45 @@ function Toasts({ items }) {
 const TRACK_AT = [['reported', 'triaged'], ['claimed'], ['en_route', 'refused', 'recheck_scheduled'],
   ['picked_up', 'rerouted', 'denied_at_shelter'], ['delivered']]
 
+// reports sent from this phone, newest first: [{id, at, what}]. Only the phone knows these ids (they are the tracking secret).
+const loadReports = () => {
+  const list = JSON.parse(localStorage.getItem('rro-reports') || '[]')
+  const last = localStorage.getItem('rro-track')
+  if (last && !list.some((r) => r.id === last)) list.unshift({ id: last, at: new Date().toISOString(), what: '' })
+  return list.filter((r) => Date.now() - new Date(r.at) < 48 * 3600000).slice(0, 10) // a night's worth
+}
+const stageOf = (T, state) => state === 'delivered' ? T.safe : ['cancelled', 'duplicate'].includes(state) ? T.closed
+  : T.steps[TRACK_AT.findIndex((s) => s.includes(state))] || T.steps[0]
+
+function MyReports({ reports, onOpen }) {
+  const T = useT()
+  const [states, setStates] = useState({})
+  useEffect(() => {
+    const get = () => document.hidden || reports.forEach((r) =>
+      api(`/track/${r.id}`).then((t) => setStates((m) => ({ ...m, [r.id]: t.state })), () => {}))
+    get()
+    const i = setInterval(get, 15000)
+    return () => clearInterval(i)
+  }, [reports])
+  if (!reports.length) return null
+  return (
+    <section className="my-reports" aria-label={T.mine}>
+      <h3>{T.mine}</h3>
+      {reports.map((r) => {
+        const st = states[r.id]
+        return (
+          <button type="button" key={r.id} onClick={() => onOpen(r.id)} className={st ? `mine ${st}` : 'mine'}>
+            <span className="lamp-dot" aria-hidden="true" />
+            <span><strong>{r.what || short(r.id)}</strong>
+              <small>{new Date(r.at).toLocaleTimeString(T.locale, { hour: 'numeric', minute: '2-digit' })} · {st ? stageOf(T, st) : '…'}</small></span>
+            <ChevronRight size={18} />
+          </button>
+        )
+      })}
+    </section>
+  )
+}
+
 function Track({ id, onDone }) {
   const T = useT()
   const [t, setT] = useState(null)
@@ -283,7 +322,8 @@ function Spotter() {
   const [tags, setTags] = useState({}) // the photo's own time and place, read before they are stripped
   const [voice, setVoice] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(() => localStorage.getItem('rro-track')) // case id this phone reported last
+  const [done, setDone] = useState(() => localStorage.getItem('rro-track')) // the report open in the tracker
+  const [reports, setReports] = useState(loadReports)
   const [err, setErr] = useState('')
   const [choices, setChoices] = useState(null) // Delhi places matching the typed landmark; the spotter picks one
   const preview = useMemo(() => photo && URL.createObjectURL(photo), [photo])
@@ -320,6 +360,9 @@ function Spotter() {
       }
       if (voice) media.audio_key = await upload('audio', voice)
       const c = await api('/cases', { method: 'POST', body: { ...where, ...media, text, actor: 'spotter' } })
+      const next = [{ id: c.case_id, at: new Date().toISOString(), what: (text.trim() || landmark.trim()).slice(0, 40) }, ...reports].slice(0, 10)
+      localStorage.setItem('rro-reports', JSON.stringify(next))
+      setReports(next)
       localStorage.setItem('rro-track', c.case_id)
       setDone(c.case_id)
       setText('')
@@ -334,7 +377,7 @@ function Spotter() {
     setBusy(false)
   }
   const toggle = <button type="button" className="lang" lang={lang === 'en' ? 'hi' : 'en'} onClick={() => { const l = lang === 'en' ? 'hi' : 'en'; localStorage.setItem('rro-lang', l); setLang(l) }}>{T.switchTo}</button>
-  if (done) return <Lang.Provider value={T}>{toggle}<Track id={done} onDone={() => { localStorage.removeItem('rro-track'); setDone(null) }} /></Lang.Provider>
+  if (done) return <Lang.Provider value={T}>{toggle}<Track id={done} onDone={() => { localStorage.removeItem('rro-track'); setDone(null) }} />{reports.length > 1 && <MyReports reports={reports.filter((r) => r.id !== done)} onOpen={(id) => { localStorage.setItem('rro-track', id); setDone(id) }} />}</Lang.Provider>
   const located = landmark.trim() || pos
   const where = landmark.trim() ? T.usingLandmark : pos ? T.usingGps : pos === false ? T.gpsOff : T.finding
   return (
@@ -345,6 +388,7 @@ function Spotter() {
         <h2>{T.title}</h2>
         <p>{T.lede}</p>
       </motion.div>
+      <MyReports reports={reports} onOpen={(id) => { localStorage.setItem('rro-track', id); setDone(id) }} />
       <Tonight />
       <a className="sos" href="tel:112"><Phone size={18} /> {T.sos} <strong>{T.sosCall}</strong></a>
 

@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 19, 2026 by Akshat's Claude session. Role gaps fixed: van give-back and Not there, reporter withdraw, directions, stuck cases, Hindi report screen (D-53).
+**Last updated:** Dec 19, 2026 by Akshat's Claude session. Spotter keeps a list of their reports with live status (D-53).
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
 
