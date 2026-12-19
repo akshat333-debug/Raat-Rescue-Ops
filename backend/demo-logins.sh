@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Give judges shared logins: sets one password on the three test users and writes it into README.md.
+# Give judges shared logins: sets one password on the test users (4 vans, a caretaker, the control room) and writes it into README.md.
 # The password is typed here (hidden) and never passed on the command line.
 # Usage (from repo root): backend/demo-logins.sh
 # After judging, run it again with a new password and answer n to lock judges out.
@@ -12,7 +12,7 @@ read -rsp "Again: " PW2; echo
 [ "$PW" = "$PW2" ] || { echo "Passwords differ"; exit 1; }
 # The CLI cannot read --cli-input-json from a pipe on macOS, so use a private temp file, deleted on exit.
 J=$(mktemp); chmod 600 "$J"; trap 'rm -f "$J"' EXIT
-for U in van-7 caretaker-1 coordinator-1; do
+for U in van-7 van-8 van-9 van-10 caretaker-1 coordinator-1; do
   PW="$PW" U="$U" POOL="$POOL" python3 -c 'import json,os;print(json.dumps({"UserPoolId":os.environ["POOL"],"Username":os.environ["U"],"Password":os.environ["PW"],"Permanent":True}))' > "$J"
   aws cognito-idp admin-set-user-password --region $REGION --cli-input-json "file://$J"
   echo "set $U"
