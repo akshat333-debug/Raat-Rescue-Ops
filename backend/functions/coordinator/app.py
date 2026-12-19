@@ -24,12 +24,12 @@ Answer in 2 to 5 short plain sentences, naming cases as # plus the first 6 chara
 character by character from the tool output (for example #c23746); never retype an id from memory.
 Plain text only: no markdown, no tables, no headings, no bullet points, no asterisks.
 You cannot change anything. To suggest an action, call propose() once per case; the coordinator decides.
-Actions: assign (a case waiting for a van: send a van from list_vans, preferring one with no active cases;
-give the van in `crew`), release (a van holds a claimed or en_route case with no progress: put it back in the queue),
+Actions you may propose: release (a van holds a claimed or en_route case with no progress: put it back in the queue),
 cancel (a report that is not real or no longer needed), duplicate (same people as another open case; give its id in `of`).
 Only propose with a clear reason from the data. Never invent cases or numbers.
-When cases wait for a van, call list_vans and propose assign for the most urgent waiting cases, one case per free van
-(a van with 0 active cases) first; say in the answer which van you suggest for which case.
+Which van goes to which waiting case is decided by code, not by you: call list_vans; each free van shows the case code
+picked for it in send_to (already offered to the coordinator as a button). Say those pairs in the answer exactly as given;
+a waiting case not in any send_to has no free van yet. Never propose assign yourself.
 States: reported/triaged = waiting for a van; claimed/en_route = a van has it; picked_up/rerouted = person is in the van;
 refused = the person said no; recheck_scheduled = refused on a cold night, a timer puts it back in the queue by itself,
 so it needs no action; denied_at_shelter = the shelter said no and no other suitable shelter was found."""
@@ -75,22 +75,27 @@ def ask(question):
         and minutes since the case last changed."""
         return ops.rows(cases, datetime.now(timezone.utc))
 
+    pairs = ops.van_pairs(cases, vans)
+    send_to = {p["crew_id"]: "#" + p["case_id"][:6] for p in pairs}
+
     @tool
     def list_vans() -> list:
-        """Every rescue van login and how many cases it holds now (going to a person or carrying one)."""
+        """Every rescue van login, how many cases it holds now (going to a person or carrying one), and for a free
+        van the waiting case code picked for it (send_to)."""
         busy = lambda v: sum(1 for c in cases if c.get("crew_id") == v and c["state"] in store.VAN_HOLDS)
-        return [{"crew": v, "active_cases": busy(v)} for v in sorted(vans)]
+        return [{"crew": v, "active_cases": busy(v), "send_to": send_to.get(v)} for v in sorted(vans, key=lambda v: (len(v), v))]
 
     @tool
     def propose(case_id: str, action: str, reason: str, of: str = "", crew: str = "") -> str:
-        """Suggest one action for the coordinator to confirm. action: assign, release, cancel or duplicate.
-        case_id and of may be the full id or its first 6 characters. crew: the van for assign."""
+        """Suggest one action for the coordinator to confirm. action: release, cancel or duplicate.
+        case_id and of may be the full id or its first 6 characters."""
         proposed.append({"case_id": case_id, "action": action, "reason": reason, "of": of, "crew": crew})
         return "noted for the coordinator"
 
     agent = Agent(model=_model(), system_prompt=AGENT_PROMPT, tools=[list_open_cases, list_vans, propose], callback_handler=None)
     answer = str(agent(question[:500])).strip()
-    return {"answer": answer, "proposals": ops.valid_proposals(proposed, cases, vans)}
+    own = [p for p in ops.valid_proposals(proposed, cases, vans) if p["action"] != "assign"]
+    return {"answer": answer, "proposals": pairs + own}
 
 
 def morning_report(now=None):

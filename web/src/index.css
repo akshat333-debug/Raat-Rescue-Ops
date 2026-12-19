@@ -212,13 +212,13 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .bar > svg { color: var(--lamp); }
 .bar > span { flex: 1; min-width: 0; }
 .bar small { display: block; }
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .2rem; padding: .2rem; border-radius: var(--r-sm); background: var(--fog);
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .2rem; padding: .2rem; border-radius: var(--r-sm); background: var(--fog);
   border: 1px solid var(--line); margin-bottom: .9rem; }
 .tabs button { position: relative; background: none; border: 0; min-height: 2.3rem; font-size: .9rem; color: var(--mist); }
 .tabs button > span:not(.tab-pill) { position: relative; z-index: 1; }
 .tabs button[aria-selected="true"] { color: var(--frost); }
 .tabs .tab-pill { position: absolute; inset: 0; z-index: 0; background: var(--fog-2); border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
-.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; margin: 0 0 .8rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr)); gap: .4rem; margin: 0 0 .8rem; }
 .stats.two { grid-template-columns: 1fr 1fr; }
 .stats div { background: var(--fog); border: 1px solid var(--line); border-radius: var(--r-sm); padding: .45rem .6rem; }
 .stats dt { color: var(--mist); font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

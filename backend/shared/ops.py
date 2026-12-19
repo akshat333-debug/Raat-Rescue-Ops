@@ -54,6 +54,21 @@ def valid_proposals(proposals, cases, vans=()):
     return out
 
 
+RANK = {"urgent": 0, "high": 1, "normal": 2}
+
+
+def van_pairs(cases, vans):
+    """Which free van to send to which waiting case: code decides, the assistant only words it (D-66).
+    Free = holding no case in store.VAN_HOLDS; vans in natural order (van-9 before van-10); cases most urgent first,
+    then longest waiting."""
+    busy = {c.get("crew_id") for c in cases if c["state"] in store.VAN_HOLDS}
+    free = sorted((v for v in vans if v not in busy), key=lambda v: (len(v), v))
+    waiting = sorted((c for c in cases if c["state"] in store.CLAIMABLE),
+                     key=lambda c: (RANK.get(c.get("priority"), 3), c["created_at"]))
+    return [{"case_id": c["case_id"], "action": "assign", "crew_id": v,
+             "reason": f"{c.get('priority') or 'unrated'} case waiting longest for a van; {v} has no active case"}
+            for v, c in zip(free, waiting)]
+
 def night_counts(cases, since):
     """Counts for the morning report over cases reported at or after `since` (ISO time). Every number is code."""
     night = [c for c in cases if c["created_at"] >= since]

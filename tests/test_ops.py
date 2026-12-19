@@ -51,6 +51,21 @@ class ProposalTest(unittest.TestCase):
                                    {"case_id": "#C3", "action": "duplicate", "of": "#c2"}], self.CASES, vans={"van-7"})
         self.assertEqual([(p["case_id"], p.get("crew_id"), p.get("of")) for p in got], [("c2", "van-7", None), ("c3", None, "c2")])
 
+class VanPairsTest(unittest.TestCase):
+    def test_each_free_van_gets_the_most_urgent_then_oldest_waiting_case(self):
+        cases = [case("old-normal", "triaged", "2026-12-17T19:00:00+00:00", priority="normal"),
+                 case("new-urgent", "triaged", "2026-12-17T20:30:00+00:00", priority="urgent"),
+                 case("old-high", "reported", "2026-12-17T19:30:00+00:00", priority="high"),
+                 case("held", "en_route", "2026-12-17T18:00:00+00:00", priority="urgent", crew_id="van-7")]
+        got = ops.van_pairs(cases, ["van-10", "van-7", "van-9"])  # van-7 is busy
+        self.assertEqual([(p["crew_id"], p["case_id"]) for p in got], [("van-9", "new-urgent"), ("van-10", "old-high")])
+        self.assertTrue(all(p["action"] == "assign" and p["reason"] for p in got))
+
+    def test_nothing_waiting_or_no_free_van(self):
+        self.assertEqual(ops.van_pairs([case("a", "claimed", "2026-12-17T19:00:00+00:00", crew_id="van-9")], ["van-9"]), [])
+        self.assertEqual(ops.van_pairs([case("a", "triaged", "2026-12-17T19:00:00+00:00")], []), [])
+
+
 class NightCountsTest(unittest.TestCase):
     SINCE = "2026-12-17T06:30:00+00:00"  # noon IST
 

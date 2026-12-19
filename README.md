@@ -1,6 +1,6 @@
 # Raat Rescue Ops
 
-[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![Tests](https://img.shields.io/badge/tests-114%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![Tests](https://img.shields.io/badge/tests-116%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Every report of a person out in the cold, tracked until they are inside a shelter bed.**
 
@@ -57,7 +57,7 @@ Service and case-state diagrams: [`docs/architecture.md`](docs/architecture.md).
 ## AI that suggests, code that decides
 - The AI only extracts fields (count, gender, age group, flags, landmark) and writes text. Its output is validated.
 - Priority, shelter choice, timers and every state change are plain code (`backend/shared/rules.py`, `store.py`), each change logged with who and when.
-- The control-room assistant can only *propose*. Code drops any proposal that is not a legal move, and a human taps Confirm.
+- The control-room assistant can only *propose*. Which free van goes to which waiting case is picked by code (most urgent, then longest waiting); code drops any proposal that is not a legal move, and a human taps Confirm.
 - Medical cases show "Call 112 / 102". The app never replaces emergency services.
 
 **Measured, not claimed.** Intake on a held-out TEST set of 25 real Hindi/Hinglish voice notes, scored once (Transcribe hi-IN + GLM-5 on Bedrock, against a keyword-rules baseline on the same transcripts):
@@ -108,7 +108,7 @@ Layout:
 - `backend/`: AWS SAM app (`template.yaml`), Python Lambdas in `functions/`, shared logic in `shared/`.
 - `web/`: React + Vite app with the four screens.
 - `eval/`: intake evaluation on real recorded voice notes (see `eval/README.md`).
-- `tests/`: 114 unit tests (standard library `unittest`, `moto` for S3).
+- `tests/`: 116 unit tests (standard library `unittest`, `moto` for S3).
 - `data/`: parsed DUSIB shelter CSVs (names, capacity, nightly counts only).
 
 ```bash

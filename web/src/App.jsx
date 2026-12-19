@@ -619,10 +619,11 @@ function Who({ c }) {
   const bits = [c.count && `${c.count} ${c.count === 1 ? 'person' : 'people'}`, c.gender,
     !(c.flags || []).includes(c.age_group) && c.age_group].filter(Boolean)
   return (
-    <ul className="chips" aria-label="About the person">
+    <ul className="chips" aria-label="About the case">
       {bits.map((b) => <li key={b}>{b}</li>)}
       {(c.flags || []).map((f) => <li key={f} className={['sick', 'injured'].includes(f) ? 'flag hot' : 'flag'}>{f}</li>)}
       {c.min_temp_c != null && <li className="temp"><Thermometer size={13} />{Math.round(c.min_temp_c)}°C tonight</li>}
+      {c.crew_id && VAN_BUSY.includes(c.state) && <li className="temp"><Truck size={13} />{c.crew_id}</li>}
     </ul>
   )
 }

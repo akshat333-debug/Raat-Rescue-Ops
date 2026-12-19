@@ -55,6 +55,7 @@ flowchart LR
 | Fields from a voice note or text (count, gender, age, flags, landmark) | LLM (Bedrock), output validated |
 | Priority, destination shelter and backup, pickup order, re-check time | Plain code (`backend/shared/rules.py`) |
 | Every state change | Plain code: conditional S3 write against the state machine (`backend/shared/store.py`), logged with who and when |
+| Which free van to send to which waiting case | Plain code (`ops.van_pairs`: most urgent, then longest waiting); the assistant only says it |
 | Coordinator suggestions | LLM proposes; code drops illegal ones; a human clicks Confirm |
 | Morning report numbers | Plain code (`backend/shared/ops.py`); the LLM only writes sentences around them |
 
