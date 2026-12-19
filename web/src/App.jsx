@@ -892,18 +892,27 @@ function Login({ onUser, role }) {
   const [pw, setPw] = useState('')
   const [challenge, setChallenge] = useState(null)
   const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
   async function submit(e) {
     e.preventDefault()
+    // read the fields themselves: Chrome autofill shows saved logins without telling React until the page is touched
+    const f = e.currentTarget.elements
+    const user = challenge ? challenge.username : f.user.value.trim()
+    const pass = f.pw.value
+    if (!user || !pass) return setMsg(user ? 'Enter the password.' : 'Enter the username.')
+    setBusy(true)
+    setMsg('')
     try {
-      const r = challenge ? await setNewPassword(challenge.challenge, challenge.username, pw) : await signIn(name, pw)
+      const r = challenge ? await setNewPassword(challenge.challenge, user, pass) : await signIn(user, pass)
       if (r.challenge) {
         setChallenge(r)
         setPw('')
         setMsg('First sign-in: choose your own password (10+ characters, with a number and a lowercase letter).')
       } else onUser(r)
     } catch (err) {
-      setMsg(err.message)
+      setMsg(err instanceof TypeError ? 'No connection. Try again when you have signal.' : err.message)
     }
+    setBusy(false)
   }
   const R = ROLES.find((r) => r.id === role)
   return (
@@ -916,7 +925,7 @@ function Login({ onUser, role }) {
       <label htmlFor="pw">{challenge ? 'New password' : 'Password'}</label>
       <input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)}
         autoComplete={challenge ? 'new-password' : 'current-password'} />
-      <button className="primary wide" disabled={!pw || (!challenge && !name)}>{challenge ? 'Set password' : 'Sign in'}</button>
+      <button className="primary wide" disabled={busy}>{busy ? <><Loader2 size={16} className="spin" /> Signing in…</> : challenge ? 'Set password' : 'Sign in'}</button>
       <p role="status" className="hint">{msg}</p>
     </motion.form>
   )
