@@ -38,6 +38,23 @@ class TrackTest(unittest.TestCase):
         self.assertEqual(self.track("0" * 32)["statusCode"], 404)
         self.assertEqual(self.track("../shelters")["statusCode"], 404)
 
+    def withdraw(self, cid, reason="they left"):
+        return self.app.handler({"routeKey": "POST /track/{id}/withdraw", "pathParameters": {"id": cid},
+                                 "body": json.dumps({"reason": reason})}, None)
+
+    def test_reporter_can_withdraw_before_a_van_takes_it(self):
+        c = self.app.S.create_case({"lat": 28.6, "lon": 77.2, "text": "t"}, actor="public:x")
+        self.assertEqual(self.withdraw(c["case_id"])["statusCode"], 200)
+        case = self.app.S.get_case(c["case_id"])
+        self.assertEqual(case["state"], "cancelled")
+        self.assertIn("reporter", self.app.S.history(c["case_id"])[-1]["reason"])
+
+    def test_reporter_cannot_withdraw_once_a_van_is_on_it(self):
+        c = self.app.S.create_case({"lat": 28.6, "lon": 77.2, "text": "t"}, actor="public:x")
+        self.app.S.claim_case(c["case_id"], crew_id="van-7")
+        self.assertEqual(self.withdraw(c["case_id"])["statusCode"], 409)
+        self.assertEqual(self.withdraw("0" * 32)["statusCode"], 404)
+
 
 if __name__ == "__main__":
     unittest.main()

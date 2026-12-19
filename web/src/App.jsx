@@ -2,12 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import {
   AlertTriangle, BedDouble, Bot, Camera, Check, ChevronRight, Clock, FileText, History as HistoryIcon, House,
-  Loader2, LocateFixed, LogOut, MapPin, Megaphone, Mic, Phone, RadioTower, Route, Send, ShieldCheck, Square,
+  Loader2, LocateFixed, LogOut, MapPin, Megaphone, Mic, Navigation, Phone, RadioTower, Route, Send, ShieldCheck, Square,
   Thermometer, Truck, Volume2, X,
 } from 'lucide-react'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
+import { initialLang, Lang, STR, useT } from './i18n'
 
 // the map library is most of the bundle: load it only on screens that show a map
 const LazyMap = lazy(() => import('./CaseMap'))
@@ -21,6 +22,8 @@ const ROLES = [
 ]
 // next step a crew can take from each state (rules live in backend/shared/store.py)
 const CREW_NEXT = { claimed: { to: 'en_route', label: 'On the way' }, en_route: { to: 'picked_up', label: 'Picked up' } }
+const GIVE_BACK_REASONS = ['van is full', 'van broke down', 'too far for us', 'other']
+const NOT_THERE_REASONS = ['nobody at the spot', 'someone else helped them', 'other']
 const REFUSAL_REASONS = ['afraid of theft', 'fights or safety at shelter', 'wants to stay with belongings', 'shelter was full before', 'other']
 const DENIAL_REASONS = ['full', 'no ID / Aadhaar', 'needs hospital, not shelter', 'other']
 
@@ -93,58 +96,67 @@ function Toasts({ items }) {
 }
 
 // what the reporter sees as their case moves; the public route returns state and shelter name only
-const TRACK_STEPS = [
-  { title: 'Report received', at: ['reported', 'triaged'], text: 'Van teams can see it now. Waiting for a van.' },
-  { title: 'Van assigned', at: ['claimed'], text: 'A van has taken it.' },
-  { title: 'Van on the way', at: ['en_route', 'refused', 'recheck_scheduled'], text: 'A van is on the way.' },
-  { title: 'Picked up', at: ['picked_up', 'rerouted', 'denied_at_shelter'], text: (s) => `Heading to ${s || 'a shelter'}.` },
-  { title: 'Safe in a shelter', at: ['delivered'], text: (s) => `Safe inside ${s || 'a shelter'} tonight. Thank you for reporting.` },
-]
-const TRACK_SIDE = {
-  denied_at_shelter: 'The shelter was full. The control room is finding another one.',
-  refused: 'The person chose not to come. The van left a blanket if they wanted one.',
-  recheck_scheduled: 'The person chose not to come. A van will check again in 2 hours.',
-  duplicate: 'Someone else reported the same people. That report is being handled.',
-  cancelled: 'The control room closed this report.',
-}
+const TRACK_AT = [['reported', 'triaged'], ['claimed'], ['en_route', 'refused', 'recheck_scheduled'],
+  ['picked_up', 'rerouted', 'denied_at_shelter'], ['delivered']]
 
 function Track({ id, onDone }) {
+  const T = useT()
   const [t, setT] = useState(null)
+  const [why, setWhy] = useState(null) // withdraw picker: null closed, else the chosen reason key
   useEffect(() => {
     const get = () => document.hidden || api(`/track/${id}`).then(setT, () => setT((x) => x || { state: 'reported' }))
     get()
     const i = setInterval(get, 5000)
     return () => clearInterval(i)
   }, [id])
-  if (!t) return <section className="tracker" role="status"><p className="muted"><Loader2 className="spin" size={18} /> Checking where your report is…</p></section>
+  if (!t) return <section className="tracker" role="status"><p className="muted"><Loader2 className="spin" size={18} /> {T.checking}</p></section>
   const state = t.state
-  const at = TRACK_STEPS.findIndex((s) => s.at.includes(state))
+  const at = TRACK_AT.findIndex((s) => s.includes(state))
   const closed = ['delivered', 'cancelled', 'duplicate'].includes(state)
+  const withdraw = () => api(`/track/${id}/withdraw`, { method: 'POST', body: { reason: STR.en.withdrawReasons[why] } })
+    .then(() => { setWhy(null); setT({ ...t, state: 'cancelled' }) }, () => setWhy(null))
   return (
     <motion.section className={`tracker ${state}`} role="status" {...rise}>
       <header>
-        <h2>{state === 'delivered' ? 'Safe tonight' : closed ? 'Report closed' : 'Help is on it'}</h2>
+        <h2>{state === 'delivered' ? T.safe : closed ? T.closed : T.onIt}</h2>
         <span className="id">{short(id)}</span>
       </header>
-      {TRACK_SIDE[state] && <p className="side">{TRACK_SIDE[state]}</p>}
+      {T.side[state] && <p className="side">{T.side[state]}</p>}
       <ol className="steps">
-        {TRACK_STEPS.map((s, i) => (
-          <li key={s.title} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
+        {T.steps.map((title, i) => (
+          <li key={i} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
             <span className="lamp-dot" aria-hidden="true">{i < at && <Check size={12} strokeWidth={3} />}</span>
             <div>
-              <strong>{s.title}</strong>
-              {i === at && <p>{typeof s.text === 'function' ? s.text(t.shelter) : s.text}</p>}
+              <strong>{title}</strong>
+              {i === at && <p>{typeof T.stepText[i] === 'function' ? T.stepText[i](t.shelter) : T.stepText[i]}</p>}
             </div>
           </li>
         ))}
       </ol>
       {!closed && (
         <>
-          <p className="hint live-dot">Live: this page updates by itself.</p>
-          <p className="muted small">Stay nearby only if it is safe. If the person is injured or unconscious, call <a href="tel:112">112</a>.</p>
+          <p className="hint live-dot">{T.live}</p>
+          {at === 0 && <p className="muted small">{T.waitTips}</p>}
+          <p className="muted small">{T.stayNear} <a href="tel:112">112</a>.</p>
         </>
       )}
-      <button className="primary wide" onClick={onDone}>Report someone else</button>
+      {at === 0 && !closed && (why === null
+        ? <button className="link" onClick={() => setWhy('left')}><X size={15} /> {T.withdraw}</button>
+        : (
+          <fieldset className="reason">
+            <legend>{T.withdrawWhy}</legend>
+            <div className="reasons" role="radiogroup">
+              {Object.entries(T.withdrawReasons).map(([k, label]) => (
+                <button type="button" key={k} role="radio" aria-checked={why === k} onClick={() => setWhy(k)}>{label}</button>
+              ))}
+            </div>
+            <div className="actions">
+              <button className="primary" onClick={withdraw}>{T.withdrawDo}</button>
+              <button onClick={() => setWhy(null)}>{T.back}</button>
+            </div>
+          </fieldset>
+        ))}
+      <button className={closed ? 'primary wide' : 'wide'} onClick={onDone}>{T.another}</button>
     </motion.section>
   )
 }
@@ -156,10 +168,11 @@ function Stats({ cases }) {
     ['Open', cases.length], ['Urgent', cases.filter((c) => c.priority === 'urgent').length],
     ['Waiting', waiting.length], ['In a van', cases.filter((c) => ['claimed', 'en_route', 'picked_up', 'rerouted'].includes(c.state)).length],
     ['Longest wait', waiting.length ? `${Math.round(oldest / 60000)}m` : '–'],
+    ['Stuck', cases.filter(stuck).length],
   ]
   return (
     <dl className="stats">
-      {tiles.map(([k, v]) => <div key={k} className={k === 'Urgent' && v ? 'hot' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}
+      {tiles.map(([k, v]) => <div key={k} className={['Urgent', 'Stuck'].includes(k) && v ? 'hot' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}
     </dl>
   )
 }
@@ -167,12 +180,16 @@ function Stats({ cases }) {
 const RANK = { urgent: 0, high: 1, normal: 2 }
 const byPriority = (a, b) => (RANK[a.priority] ?? 3) - (RANK[b.priority] ?? 3) || a.created_at.localeCompare(b.created_at)
 const short = (id) => '#' + id.slice(0, 6)
+// a case a van holds with no change for an hour: someone should ask the van or the shelter
+const stuck = (c) => ['claimed', 'en_route', 'picked_up', 'rerouted'].includes(c.state) && Date.now() - new Date(c.updated_at) > 3600000
+const directions = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`
 const ago = (iso) => {
   const m = Math.round((Date.now() - new Date(iso)) / 60000)
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`
 }
 
 function VoiceNote({ blob, setBlob }) {
+  const T = useT()
   const rec = useRef(null)
   const [recording, setRecording] = useState(false)
   const [secs, setSecs] = useState(0)
@@ -206,8 +223,8 @@ function VoiceNote({ blob, setBlob }) {
     <>
       <button type="button" className={recording ? 'tool live' : blob ? 'tool done' : 'tool'} onClick={recording ? stop : start}
         aria-pressed={recording}>
-        {recording ? <><Square size={16} fill="currentColor" /> Stop {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</>
-          : <><Mic size={18} /> {blob ? 'Record again' : 'Speak instead'}</>}
+        {recording ? <><Square size={16} fill="currentColor" /> {T.stop} {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</>
+          : <><Mic size={18} /> {blob ? T.again : T.speak}</>}
       </button>
       {src && !recording && <audio controls src={src} className="clip" />}
     </>
@@ -219,6 +236,7 @@ function VoiceNote({ blob, setBlob }) {
 const METEO = 'https://api.open-meteo.com/v1/forecast?latitude=28.630&longitude=77.210&hourly=temperature_2m&timezone=Asia%2FKolkata&forecast_hours=12'
 
 function Tonight() {
+  const T = useT()
   const [t, setT] = useState(null)
   useEffect(() => {
     Promise.all([
@@ -238,26 +256,26 @@ function Tonight() {
         <div className={t.min < 10 ? 'cold' : ''}>
           <Thermometer size={18} aria-hidden="true" />
           <strong>{Math.round(t.min)}°C</strong>
-          <span>lowest in Delhi in the next 12 hours</span>
+          <span>{T.coldLow}</span>
         </div>
       )}
       {t.shelters > 0 && (
         <div className="beds">
           <BedDouble size={18} aria-hidden="true" />
           <strong>{t.beds.toLocaleString('en-IN')}</strong>
-          <span>empty beds in {t.shelters} night shelters</span>
+          <span>{T.beds(t.shelters)}</span>
         </div>
       )}
-      {t.shelters > 0 && <p className="source">DUSIB count of {t.latest}. Forecast: Open-Meteo.</p>}
+      {t.shelters > 0 && <p className="source">{T.source(t.latest)}</p>}
     </motion.div>
   )
 }
 
 const QUICK = ['elderly', 'child', 'woman', 'shivering', 'no blanket', 'sick', 'injured']
-const photoNote = (t) => [t.taken_at ? `Taken ${ago(t.taken_at)}` : 'No time tag', t.lat != null ? 'has a place tag' : 'no place tag',
-  'tags removed before upload'].join(', ')
 
 function Spotter() {
+  const [lang, setLang] = useState(initialLang)
+  const T = STR[lang]
   const [text, setText] = useState('')
   const [pos, setPos] = useState(null)
   const [landmark, setLandmark] = useState('')
@@ -284,7 +302,7 @@ function Spotter() {
     setErr('')
     try {
       const found = await api(`/places?q=${encodeURIComponent(landmark.trim())}`)
-      if (!found.length) setErr('No place by that name in Delhi. Add the area, e.g. "Jama Masjid, Chandni Chowk".')
+      if (!found.length) setErr(T.noPlace)
       setChoices(found.length ? found : null)
     } catch (e2) {
       setErr(e2.message)
@@ -315,37 +333,39 @@ function Spotter() {
     }
     setBusy(false)
   }
-  if (done) return <Track id={done} onDone={() => { localStorage.removeItem('rro-track'); setDone(null) }} />
+  const toggle = <button type="button" className="lang" lang={lang === 'en' ? 'hi' : 'en'} onClick={() => { const l = lang === 'en' ? 'hi' : 'en'; localStorage.setItem('rro-lang', l); setLang(l) }}>{T.switchTo}</button>
+  if (done) return <Lang.Provider value={T}>{toggle}<Track id={done} onDone={() => { localStorage.removeItem('rro-track'); setDone(null) }} /></Lang.Provider>
   const located = landmark.trim() || pos
-  const where = landmark.trim() ? 'Using the landmark you typed'
-    : pos ? 'Using your location' : pos === false ? 'Location is off: type a landmark' : 'Finding your location…'
+  const where = landmark.trim() ? T.usingLandmark : pos ? T.usingGps : pos === false ? T.gpsOff : T.finding
   return (
-    <form onSubmit={submit} className="spotter">
+    <Lang.Provider value={T}>
+    <form onSubmit={submit} className="spotter" lang={lang}>
+      {toggle}
       <motion.div className="hero" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <h2>Someone out in the cold tonight?</h2>
-        <p>Tell us who and where. A rescue van and a shelter bed are found for them, and you can watch it happen.</p>
+        <h2>{T.title}</h2>
+        <p>{T.lede}</p>
       </motion.div>
       <Tonight />
-      <a className="sos" href="tel:112"><Phone size={18} /> Injured or unconscious? <strong>Call 112 first</strong></a>
+      <a className="sos" href="tel:112"><Phone size={18} /> {T.sos} <strong>{T.sosCall}</strong></a>
 
       <fieldset className="step">
-        <legend><span className="num">1</span> Who needs help</legend>
-        <textarea id="desc" aria-label="Who needs help" value={text} onChange={(e) => setText(e.target.value)} rows={3}
-          placeholder="Budhe baba, kaanp rahe hain, kambal nahi hai" maxLength={1000} />
-        <div className="quick" role="group" aria-label="Tap to add">
+        <legend><span className="num">1</span> {T.who}</legend>
+        <textarea id="desc" aria-label={T.who} value={text} onChange={(e) => setText(e.target.value)} rows={3}
+          placeholder={T.whoPh} maxLength={1000} />
+        <div className="quick" role="group" aria-label={T.tapToAdd}>
           {QUICK.map((w) => {
             const on = text.toLowerCase().split(/,\s*/).includes(w)
             return (
               <button type="button" key={w} aria-pressed={on} onClick={() => setText((t) => on
                 ? t.split(/,\s*/).filter((x) => x.toLowerCase() !== w).join(', ')
-                : [t.trim(), w].filter(Boolean).join(', '))}>{on && <Check size={14} />}{w}</button>
+                : [t.trim(), w].filter(Boolean).join(', '))}>{on && <Check size={14} />}{T.quick[w]}</button>
             )
           })}
         </div>
         <div className="tools">
           <VoiceNote blob={voice} setBlob={setVoice} />
           <label className={photo ? 'tool done' : 'tool'}>
-            <Camera size={18} /> {photo ? 'Change photo' : 'Add photo'}
+            <Camera size={18} /> {photo ? T.changePhoto : T.addPhoto}
             <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="visually-hidden"
               onChange={(e) => { const f = e.target.files[0] || null; setPhoto(f); setTags({}); if (f) photoTags(f).then(setTags) }} />
           </label>
@@ -353,23 +373,23 @@ function Spotter() {
         {photo ? (
           <div className="photo-pick">
             <img src={preview} alt="Your photo" />
-            <p className="hint">{photoNote(tags)}. Faces are blurred before anyone sees it.</p>
-            <button type="button" className="icon" aria-label="Remove photo" onClick={() => { setPhoto(null); setTags({}) }}><X size={18} /></button>
+            <p className="hint">{T.photoNote(tags, tags.taken_at && ago(tags.taken_at))}. {T.blurred}</p>
+            <button type="button" className="icon" aria-label={T.removePhoto} onClick={() => { setPhoto(null); setTags({}) }}><X size={18} /></button>
           </div>
-        ) : <p className="hint">Photo only if the person agrees. Faces are blurred before anyone sees it.</p>}
+        ) : <p className="hint">{T.photoAsk}</p>}
       </fieldset>
 
       <fieldset className="step">
-        <legend><span className="num">2</span> Where</legend>
+        <legend><span className="num">2</span> {T.where}</legend>
         <p className={located ? 'locate ok' : 'locate'}>
           {located ? <LocateFixed size={18} /> : pos === null ? <Loader2 size={18} className="spin" /> : <MapPin size={18} />} {where}
         </p>
-        <input id="landmark" aria-label="Nearest landmark" value={landmark} onChange={(e) => { setLandmark(e.target.value); setChoices(null) }}
-          maxLength={200} placeholder="Or type the nearest landmark, e.g. AIIMS gate 2" />
+        <input id="landmark" aria-label={T.landmarkLabel} value={landmark} onChange={(e) => { setLandmark(e.target.value); setChoices(null) }}
+          maxLength={200} placeholder={T.landmarkPh} />
         <AnimatePresence>
           {choices && (
             <motion.div className="choices" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-              <p className="label">Which one? Tap it to send</p>
+              <p className="label">{T.which}</p>
               {choices.map((c) => (
                 <button type="button" key={`${c.lat},${c.lon}`} disabled={busy}
                   onClick={() => send({ lat: c.lat, lon: c.lon, landmark: landmark.trim(), landmark_match: c.name })}>
@@ -378,7 +398,7 @@ function Spotter() {
                   <ChevronRight size={18} />
                 </button>
               ))}
-              <p className="hint">Not listed? Add the area to the landmark above.</p>
+              <p className="hint">{T.notListed}</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -387,13 +407,14 @@ function Spotter() {
       {!choices && (
         <div className="send-bar">
           <button className="primary wide big" disabled={busy || !(text.trim() || voice) || !located}>
-            {busy ? <><Loader2 size={20} className="spin" /> {landmark.trim() ? 'Finding the place…' : 'Sending…'}</>
-              : <><Send size={20} /> Send report</>}
+            {busy ? <><Loader2 size={20} className="spin" /> {landmark.trim() ? T.findingPlace : T.sending}</>
+              : <><Send size={20} /> {T.send}</>}
           </button>
         </div>
       )}
       {err && <p role="alert" className="error"><AlertTriangle size={16} /> {err}</p>}
     </form>
+    </Lang.Provider>
   )
 }
 
@@ -477,6 +498,7 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
       {c.state !== 'reported' && <Who c={c} />}
       <Rail key={c.state} state={c.state} />
       {SIDE_NOTE[c.state] && <p className="side">{SIDE_NOTE[c.state]}</p>}
+      {stuck(c) && <p className="stuck"><AlertTriangle size={15} /> No update for {ago(c.updated_at).replace(' ago', '')}</p>}
       {c.state === 'picked_up' && role !== 'caretaker' && <p className="muted small">The shelter confirms arrival on its screen.</p>}
       {['refused', 'recheck_scheduled'].includes(c.state) && c.recheck_note && (
         <p className="muted small">{c.recheck_note}{c.blanket_given ? '. Blanket given.' : ''}</p>
@@ -773,11 +795,16 @@ function Board({ role, user }) {
       return (
         <>
           <button className="primary" onClick={() => move(c, next.to)}><ChevronRight size={18} /> {next.label}</button>
+          <a className="button" href={directions(c)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions</a>
           <Hear caseId={c.case_id} onError={setError} />
           <WithReason label="Refused to come" reasons={REFUSAL_REASONS} blanket onSend={(b) => move(c, 'refused', b)} />
+          <WithReason label="Not there" reasons={NOT_THERE_REASONS} onSend={(b) => move(c, 'cancelled', b)} />
+          <WithReason label="Can't go" reasons={GIVE_BACK_REASONS} onSend={(b) => move(c, 'triaged', b)} />
         </>
       )
     }
+    if (role === 'crew' && c.crew_id === crew && ['picked_up', 'rerouted'].includes(c.state) && c.destination)
+      return <a className="button" href={directions(c.destination)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions to {c.destination.name}</a>
     if (role === 'caretaker' && ['picked_up', 'rerouted'].includes(c.state))
       return (
         <>
@@ -785,6 +812,10 @@ function Board({ role, user }) {
           <WithReason label="Can't take" reasons={DENIAL_REASONS} onSend={(b) => move(c, 'denied_at_shelter', b)} />
         </>
       )
+    if (role === 'coordinator' && ['claimed', 'en_route'].includes(c.state))
+      return <WithReason label="Back to the queue" reasons={['van not answering', 'van needed elsewhere', 'other']} onSend={(b) => move(c, 'triaged', b)} />
+    if (role === 'coordinator' && ['picked_up', 'rerouted'].includes(c.state))
+      return <WithReason label="Mark arrived" reasons={['shelter confirmed by phone', 'other']} onSend={(b) => move(c, 'delivered', b)} />
     if (role === 'coordinator' && ['refused', 'recheck_scheduled', 'denied_at_shelter'].includes(c.state))
       return <button onClick={() => move(c, 'cancelled')}>Close case</button>
     if (role === 'coordinator' && ['reported', 'triaged'].includes(c.state))

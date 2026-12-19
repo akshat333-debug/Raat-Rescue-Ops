@@ -88,6 +88,20 @@ class RolesTest(unittest.TestCase):
         self.assertEqual(r["statusCode"], 400)
         self.assertIn("landmark", r["body"])
 
+    def test_van_can_give_back_or_close_not_found_only_while_on_its_way(self):
+        t = lambda user, to, **b: self.call("POST /cases/{id}/transition", user, "[crew]", self.cid, {"to": to, **b})
+        self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid)
+        self.assertEqual(t("van-9", "triaged"), 403)  # not their case
+        self.assertEqual(t("van-7", "triaged", reason="van full"), 200)
+        self.assertEqual(self.app.S.get_case(self.cid)["state"], "triaged")
+        self.call("POST /cases/{id}/claim", "van-7", "[crew]", self.cid)
+        t("van-7", "en_route")
+        self.assertEqual(t("van-7", "cancelled", reason="not at the spot"), 200)
+
+    def test_van_cannot_close_a_case_it_does_not_hold(self):
+        # a waiting case: the van has not claimed it, so it may not close or re-queue it
+        self.assertEqual(self.call("POST /cases/{id}/transition", "van-7", "[crew]", self.cid, {"to": "cancelled"}), 403)
+
 
 if __name__ == "__main__":
     unittest.main()

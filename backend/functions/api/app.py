@@ -10,6 +10,7 @@ POST /cases/{id}/destination     pick shelter + backup by rules on real road tim
 POST /crews/{crew}/route         {"lat", "lon", "seats"} -> pickup order for this van's claimed cases
 GET  /cases/{id}/audio           Hindi voice instruction for the crew (Polly Kajal), text built in code
 GET  /track/{id}                 public: the reporter follows their case (state + shelter name only)
+POST /track/{id}/withdraw        public: the reporter withdraws (they left, got help) before a van takes it
 GET  /me                         who is signed in, and the shelter a caretaker is assigned to
 POST /staff/{user}/shelter       coordinator assigns a caretaker to a shelter {"shelter_id"}
 (scheduled, no route)            keep a few staged demo cases waiting on the board
@@ -78,7 +79,8 @@ def _assigned(user):
 
 
 # Who may move a case to which state (plain code, D-30). Coordinators may do everything.
-MOVES = {"crew": {"en_route", "picked_up", "refused"}, "caretaker": {"delivered", "denied_at_shelter", "rerouted"}}
+# crew "triaged" = give the case back to the queue; crew "cancelled" = nobody there. Both only while the van holds it.
+MOVES = {"crew": {"en_route", "picked_up", "refused", "triaged", "cancelled"}, "caretaker": {"delivered", "denied_at_shelter", "rerouted"}}
 
 
 def _identity(event):
@@ -115,6 +117,8 @@ def _check_move(cid, to, user, groups):
         raise Forbidden(f"your role cannot move a case to {to}")
     if role == "crew":
         _own_case(cid, user, groups)
+        if to in ("triaged", "cancelled") and (S.get_case(cid) or {}).get("state") not in ("claimed", "en_route"):
+            raise Forbidden("a van can give back or close only a case it has taken and not yet picked up")
     if role == "caretaker":  # only the caretaker of the shelter the person is heading to
         mine, case = _assigned(user), S.get_case(cid)
         if not mine or (case and (case.get("destination") or {}).get("shelter_id") != mine):
@@ -375,6 +379,15 @@ def handler(event, context):
                 return _resp(404, {"error": "not found"})
             return _resp(200, {"state": case["state"], "updated_at": case["updated_at"],
                                "shelter": (case.get("destination") or {}).get("name")})
+        if route == "POST /track/{id}/withdraw":  # the reporter: "they left / got help", before any van takes it
+            case = S.get_case(cid) if ID_RE.match(cid or "") else None
+            if not case:
+                return _resp(404, {"error": "not found"})
+            if case["state"] not in store.CLAIMABLE:
+                why = "already closed" if case["state"] in store.CLOSED else "a van is already on it"
+                raise store.InvalidTransition(f"{case['state']} -> cancelled ({why})")
+            S.transition(cid, "cancelled", actor="public:reporter", reason=f"reporter: {str(body.get('reason') or 'withdrawn')[:100]}")
+            return _resp(200, {"state": "cancelled"})
         if route == "GET /me":
             return _resp(200, {"user": user, "groups": sorted(groups), "shelter_id": _assigned(user) if user else None})
         if route == "POST /staff/{user}/shelter":

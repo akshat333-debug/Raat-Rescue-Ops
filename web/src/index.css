@@ -351,3 +351,8 @@ button.primary:disabled { opacity: 1; background: var(--fog-2); border-color: va
 .tools .tool { white-space: nowrap; padding: .55rem .7rem; }
 /* while a reason is being picked, the card's other buttons step aside so the choice is unambiguous */
 .actions:has(> .reason) > :not(.reason) { display: none; }
+a.button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: .55rem 1rem; border-radius: var(--r-sm);
+  background: var(--fog-2); border: 1px solid var(--line); color: var(--frost); text-decoration: none; }
+a.button:hover { border-color: var(--mist); }
+.stuck { color: var(--ember-soft); font-size: .88rem; display: flex; align-items: center; gap: .35rem; }
+.lang { display: block; margin: 0 0 .6rem auto; min-height: 2.2rem; padding: .2rem .9rem; border-radius: 999px; font-size: .9rem; }
