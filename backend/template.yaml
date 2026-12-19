@@ -26,6 +26,7 @@ Resources:
         Rules:
           - {Id: uploads, Status: Enabled, Prefix: uploads/, ExpirationInDays: 7}
           - {Id: transcripts, Status: Enabled, Prefix: transcripts/, ExpirationInDays: 7}
+          - {Id: quota, Status: Enabled, Prefix: quota/, ExpirationInDays: 3}  # daily counters, one per route and address
 
   MapKey:  # browser key for map tiles only; the value is public by design, so lock it to our web origins
     Type: AWS::Location::APIKey

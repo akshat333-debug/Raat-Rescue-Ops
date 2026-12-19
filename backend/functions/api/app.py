@@ -356,8 +356,12 @@ def handler(event, context):
         actor = _actor(event, body)
         user, groups = _identity(event)
         if route == "POST /cases":
-            report = {**_report(body), **_media(body)}  # validate first: rejected requests cost no quota
-            _spend_public("public_report", event)
+            by_landmark = body.get("lat") is None and body.get("lon") is None  # this path pays for a place lookup
+            if by_landmark:
+                _spend_public("public_report", event)
+            report = {**_report(body), **_media(body)}  # GPS reports: validate first, rejected ones cost no quota
+            if not by_landmark:
+                _spend_public("public_report", event)
             case = S.create_case(report, actor=actor)
             LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
                           Payload=json.dumps({"case_id": case["case_id"]}).encode())

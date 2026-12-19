@@ -52,6 +52,11 @@ class RolesTest(unittest.TestCase):
         e.update(body=base64.b64encode(json.dumps({"to": "cancelled"}).encode()).decode(), isBase64Encoded=True)
         self.assertEqual(self.app.handler(e, None)["statusCode"], 200)
 
+    def test_landmark_report_is_counted_before_the_paid_place_lookup(self):
+        e = {**ev("POST /cases", body={"landmark": "x" * 201}), "requestContext": {"http": {"sourceIp": "203.0.113.7"}}}
+        self.assertEqual(self.app.handler(e, None)["statusCode"], 400)
+        self.assertFalse(self.app.quota.spend(self.app.S3, "rro-data", "ip-public_report-203.0.113.7", limit=1))
+
     def test_board_needs_a_staff_login(self):
         self.assertEqual(self.call("GET /cases"), 403)
         self.assertEqual(self.call("GET /cases", "van-7", "[crew]"), 200)
