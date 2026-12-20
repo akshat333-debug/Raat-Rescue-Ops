@@ -32,6 +32,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: node --test assistant.test.js
       - run: npm run lint
       - run: npm run build
   deploy:

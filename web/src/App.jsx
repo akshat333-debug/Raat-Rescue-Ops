@@ -5,6 +5,7 @@ import {
   Loader2, LocateFixed, LogOut, MapPin, Megaphone, MessageSquare, Mic, Navigation, Phone, RadioTower, Route, Send, ShieldCheck, Square,
   Thermometer, Truck, UserPlus, Volume2, X,
 } from 'lucide-react'
+import { currentSnapshot, confirmed } from './assistant'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
@@ -891,7 +892,12 @@ function Hear({ caseId, onError }) {
 // coordinator assistant: it can only propose; each proposal runs only when the coordinator clicks Confirm (D-18)
 const ASK_EXAMPLES = ['Which cases need attention right now?', 'Which cases have waited too long?', 'Any duplicates?']
 
-function Assistant({ act, send, cases, onFocus }) {
+function Assistant({ act, send, cases, onFocus, reload, error }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(tick)
+  }, [])
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
   const [q, setQ] = useState(ASK_EXAMPLES[0])
@@ -902,20 +908,33 @@ function Assistant({ act, send, cases, onFocus }) {
     setBusy(true)
     setOut(null)
     setNotice('')
-    setOut(await api('/agent', { method: 'POST', body: { question } }).catch((err) => ({ answer: err.message, proposals: [] })))
+    try {
+      const response = await api('/agent', { method: 'POST', body: { question } })
+      await reload()
+      setNow(Date.now())
+      setOut(response)
+    } catch {
+      setNotice('Fresh board unavailable. Check Cases and retry.')
+    }
     setBusy(false)
   }
   // a send runs the same claim-then-find-shelter as the board's Send a van; a proposal leaves the list only if it worked
+  const fresh = out && !error && currentSnapshot(out, cases, now)
   async function confirm(p) {
+    if (error || !currentSnapshot(out, cases, Date.now())) return
     setSending(true)
     const ok = p.action === 'assign' ? await send({ case_id: p.case_id }, p.crew_id)
       : await act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of })
     setSending(false)
-    if (ok === false) return
+    if (!confirmed(p, ok)) {
+      setOut(null)
+      setNotice('Action unconfirmed. Refresh Cases before retrying.')
+      return
+    }
     setNotice(p.action === 'assign' ? `${p.crew_id} assigned to ${short(p.case_id)}.` : 'Updated. Check the board for current status.')
     setOut(null)
   }
-  const proposals = out?.proposals.filter((p) => cases.some((c) => c.case_id === p.case_id &&
+  const proposals = fresh && out.proposals.filter((p) => cases.some((c) => c.case_id === p.case_id &&
     (p.action !== 'assign' || ['reported', 'triaged'].includes(c.state))) &&
     (p.action !== 'assign' || !cases.some((c) => c.crew_id === p.crew_id && VAN_BUSY.includes(c.state)))) || []
   const byShort = (s) => cases.find((c) => c.case_id.startsWith(s.slice(1)))
@@ -931,10 +950,11 @@ function Assistant({ act, send, cases, onFocus }) {
         {ASK_EXAMPLES.map((x) => <button type="button" key={x} className="chip" disabled={sending || busy} onClick={() => { setQ(x); ask(null, x) }}>{x}</button>)}
       </div>
       {busy && <p className="muted small thinking">Reading the open cases…</p>}
-      {out && !busy && (
-        <motion.p className="answer" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          {(out.proposals.some((p) => p.action === 'assign') && /assign|dispatched|sent|on the way/i.test(out.answer)
-            ? 'Review the suggested dispatches below. Nothing has been sent.' : out.answer).split(/(#[0-9a-f]{6})/).map((part, i) => {
+      {out && !fresh && <p role="alert">Board changed or stale. Ask again for a fresh snapshot.</p>}
+      {fresh && <time dateTime={out.as_of}>Snapshot · {new Date(out.as_of).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</time>}
+      {fresh && !busy && (
+        <motion.p className="answer" style={{ whiteSpace: 'pre-line' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          {out.answer.split(/(#[0-9a-f]{6})/).map((part, i) => {
             const c = i % 2 && byShort(part)
             return c ? <button key={i} className="link inline" onClick={() => onFocus(c)}>{part}</button> : part
           })}
@@ -1200,7 +1220,7 @@ function Board({ role, user }) {
   const { cases, at, loaded, error, setError, reload, toasts } = useCases()
   const crew = user.name
   const act = (path, body) => api(path, { method: 'POST', body })
-    .then(reload, (e) => { setError(e.message); return false })
+    .then(async (result) => { await reload(); return result }, (e) => { setError(e.message); return false })
   const [route, setRoute] = useState(null)
   const [mapOpen, setMapOpen] = useState(() => matchMedia('(min-width: 960px)').matches)
   const [focus, setFocus] = useState(null)
@@ -1227,17 +1247,22 @@ function Board({ role, user }) {
   useEffect(() => { if (role === 'coordinator') loadVans() }, [role, loadVans])
   // a van takes it for itself; the control room names the van (the API checks it is a real van login)
   const claim = (c, van = crew) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: van } })
-    .then(async () => {
+    .then(async (claimed) => {
+      if (claimed.state !== 'claimed' || claimed.crew_id !== van || claimed.case_id !== c.case_id) return false
       try { await findShelter(c) }
       catch (e) {
         await reload()
         setError(`${e.message}. Crew can retry with Find shelter.`)
-        return
+        return claimed
       }
       await reload()
+      return claimed
     })
     // the card moves up to "Your cases": follow it
-    .then(() => requestAnimationFrame(() => document.getElementById(`case-${c.case_id}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })),
+    .then((result) => {
+      requestAnimationFrame(() => document.getElementById(`case-${c.case_id}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }))
+      return result
+    },
       (e) => { setError(e.message); return false })
   function planRoute() {
     if (!navigator.geolocation) return setError('Location unavailable. Check your device settings.')
@@ -1361,7 +1386,7 @@ function Board({ role, user }) {
                 ))}
               </div>
             </LayoutGroup>
-            {tab === 'assistant' && <Assistant act={act} send={claim} cases={cases} onFocus={showOnMap} />}
+            {tab === 'assistant' && <Assistant reload={reload} error={error} act={act} send={claim} cases={cases} onFocus={showOnMap} />}
             {tab === 'report' && <MorningReport />}
             {tab === 'staff' && <AddStaff onAdded={loadVans} />}
           </>

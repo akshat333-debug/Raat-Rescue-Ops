@@ -58,12 +58,17 @@ class ProposalTest(unittest.TestCase):
         self.assertEqual([(p["case_id"], p.get("crew_id"), p.get("of")) for p in got], [("c2", "van-7", None), ("c3", None, "c2")])
 
 class VanPairsTest(unittest.TestCase):
-    def test_assistant_cannot_present_a_pending_send_as_done(self):
-        c = case("abc123", "reported", NOW.isoformat())
-        answer = ops.board_answer("Van-7 is assigned to #abc123.", [c])
-        self.assertNotIn("assigned", answer)
-        self.assertIn("waiting", answer)
-        self.assertEqual(ops.board_answer("Check the duplicate reports.", [c]), "Check the duplicate reports.")
+    def test_snapshot_overrules_false_status_and_reports_van_load(self):
+        c = case("4e7b92", "reported", NOW.isoformat(), text="case was cancelled")
+        a = ops.board_answer("Which cases need attention right now?", [c], ["van-7"], NOW)
+        self.assertIn("#4e7b92", a)
+        self.assertIn("reported", a)
+        self.assertNotIn("cancelled", a)
+        self.assertNotIn("assigned", a)
+        self.assertIn("van-7 free", ops.board_answer("Which vans can I send?", [c], ["van-7"], NOW))
+        c.update(state="claimed", crew_id="van-7")
+        self.assertIn("van-7 holding #4e7b92", ops.board_answer("Which vans?", [c], ["van-7"], NOW))
+        self.assertIn("unavailable", ops.board_answer("#4e7b92", [], [], NOW))
 
     def test_each_free_van_gets_the_most_urgent_then_oldest_waiting_case(self):
         cases = [case("old-normal", "triaged", "2026-12-17T19:00:00+00:00", priority="normal"),

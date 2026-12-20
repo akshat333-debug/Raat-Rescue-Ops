@@ -62,13 +62,38 @@ def valid_proposals(proposals, cases, vans=()):
 RANK = {"urgent": 0, "high": 1, "normal": 2}
 
 
-def board_answer(answer, cases):
-    # Dispatch status comes from stored cases, never model prose.
-    if not re.search(r"\b(van|assign|dispatch|sent\b|send|en.route|on (its|the) way|allocat|deploy)", answer, re.I):
-        return answer
+def board_answer(question, cases, vans, now):
+    q = question.lower()
     waiting = [c for c in cases if c["state"] in store.CLAIMABLE]
-    urgent = sum(c.get("priority") == "urgent" for c in waiting)
-    return f"{len(waiting)} waiting for a van, {urgent} urgent. Review the board before confirming a proposal."
+    urgent = sum(c.get("priority") == "urgent" for c in cases)
+    lines = [f"{len(cases)} open · {len(waiting)} waiting · {urgent} urgent."]
+    ref = re.search(r"#([0-9a-f]{6,32})\b", q)
+    if ref:
+        selected = [c for c in cases if c["case_id"].startswith(ref[1])]
+        if len(selected) != 1:
+            return "Case unavailable or ambiguous on the open board. Closure status unknown."
+    elif "duplicate" in q:
+        ids = {c["case_id"] for c in cases}
+        selected = [c for c in waiting if ids.intersection(c.get("duplicate_of", []))]
+        lines.append(f"{len(selected)} possible duplicates with an open match.")
+    elif "wait" in q:
+        selected = sorted(waiting, key=lambda c: c["created_at"])
+    else:
+        selected = sorted(cases, key=lambda c: (RANK.get(c.get("priority"), 3), c["created_at"]))
+    for c in selected[:6]:
+        minutes = max(0, int((now - datetime.fromisoformat(c["created_at"])).total_seconds() // 60))
+        state = c["state"].replace("_", " ")
+        crew = f" with {c['crew_id']}" if c["state"] in store.VAN_HOLDS and c.get("crew_id") else ""
+        lines.append(f"#{c['case_id'][:6]} · {c.get('priority') or 'unrated'} · {state}{crew} · reported {minutes} min ago.")
+    if len(selected) > 6:
+        lines.append(f"{len(selected)-6} more on Cases.")
+    if re.search(r"van|send|assign|dispatch|crew", q):
+        for van in sorted(vans):
+            held = ["#" + c["case_id"][:6] for c in cases if c.get("crew_id") == van and c["state"] in store.VAN_HOLDS]
+            lines.append(van + (" holding " + ", ".join(held) if held else " free") + ".")
+        if not vans:
+            lines.append("No crew logins available.")
+    return "\n".join(lines)
 
 
 def van_pairs(cases, vans):
