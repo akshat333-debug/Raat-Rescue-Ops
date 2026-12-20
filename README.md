@@ -1,16 +1,41 @@
 # Raat Rescue Ops
 
-[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![Tests](https://img.shields.io/badge/tests-117%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+### Every report of a person out in the cold, tracked until they are inside a shelter bed.
 
-**Every report of a person out in the cold, tracked until they are inside a shelter bed.**
+**WeMakeDevs Winter Hacks 2026 (AWS Builder Center, Bharat Builds Tour Event 03) · Team FrostByte**
 
-Delhi has about 10,000 empty night-shelter beds on a winter night, yet every winter unidentified bodies are found on its streets, most believed homeless. The beds exist; getting each person to one is what fails. Raat Rescue Ops runs that night operation: a public report, a rescue van, a shelter with a free bed on real road times, the shelter's yes or no, and a live tracker for the person who reported it.
-
-**[Open the live app](https://main.dfj1qn8mebo0c.amplifyapp.com)** · [Try it in 2 minutes](#try-it-in-2-minutes) · [Architecture](docs/architecture.md) · **[Watch the 3-minute demo](https://youtu.be/8S9RHk5p8I8)**
-
-Built in 4 days on AWS by team **FrostByte** for WeMakeDevs Winter Hacks (Dec 17–20, 2026).
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/8S9RHk5p8I8) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-117%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 ![The public Report screen: tonight's lowest temperature, empty beds counted from DUSIB data, a "Call 112 first" banner and the report form](docs/img/report.png)
+
+*The public Report screen, live. Tonight's low comes from the forecast, the empty-bed count from DUSIB's own nightly reports. No login needed to report.*
+
+**▶ Demo video (3 min, narrated, captioned): https://youtu.be/8S9RHk5p8I8**  
+**🌙 Try it live, on any phone: https://main.dfj1qn8mebo0c.amplifyapp.com** (staff logins in [Try it in 2 minutes](#try-it-in-2-minutes))
+
+Delhi has about 10,000 empty night-shelter beds on a winter night, yet every winter unidentified bodies are found on its streets, most believed homeless. The beds exist; getting each person to one is what fails. Raat Rescue Ops runs that night operation: a public report, a rescue van, a shelter with a free bed on real road times, the shelter's yes or no, and a live tracker for the person who reported it. Built in 4 days on AWS.
+
+---
+
+## The numbers
+
+| | | |
+|:---:|:---:|:---:|
+| **~10,000**<br>empty shelter beds a night, summed from DUSIB's nightly reports for 382 shelters | **204**<br>unidentified bodies found on Delhi's streets, 1 Dec 2025 to 6 Jan 2026 | **15**<br>rescue vans for the whole city: the night operation is the gap |
+| **25 / 25**<br>people counted right from real Hindi/Hinglish voice notes (keyword baseline: 15/25) | **24 / 25**<br>condition flags (elderly, sick, shivering…) exactly right, held-out TEST set scored once (baseline: 15/25) | **117**<br>unit tests; every push to `main` is tested, then deployed |
+
+Bed count: re-run `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Bodies and vans: sources in [`project.md`](project.md) §3. Intake scores: [`eval/results.txt`](eval/results.txt).
+
+## For the judges
+
+| Judging criterion | Where to see it |
+|---|---|
+| Idea and impact: a real problem, a real person | [The problem](#the-problem) · [Why it beats the usual approach](#why-it-beats-the-usual-approach) |
+| Built on AWS | [How AWS is used](#how-aws-is-used) · [`docs/architecture.md`](docs/architecture.md) · [`backend/template.yaml`](backend/template.yaml) |
+| Design and usability | [Live app](https://main.dfj1qn8mebo0c.amplifyapp.com) on a phone · Hindi voice in, Hindi voice out · [`docs/design.md`](docs/design.md) |
+| Execution: it works | [Try it in 2 minutes](#try-it-in-2-minutes) with shared staff logins · [CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) · [measured intake](#ai-that-suggests-code-that-decides) · [known limits](#known-limits-honest-list) |
+| Demo video, ≤ 3 min | [youtu.be/8S9RHk5p8I8](https://youtu.be/8S9RHk5p8I8) |
+| Every decision and why | [`decisions.md`](decisions.md) (D-1 to D-70) |
 
 ## The problem
 - **The beds are there.** Our sum of DUSIB's own nightly occupancy reports (382 shelters) shows about 10,000 empty beds a night. Anyone can re-run it: `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Public capacity figures disagree (DUSIB's site says about 7,092 places in 197 permanent shelters; officials have also said 18,000), so we use only the nightly counts.
@@ -72,8 +97,17 @@ Service and case-state diagrams: [`docs/architecture.md`](docs/architecture.md).
 
 The notes are the team and families reading 40 staged situation cards (not spontaneous speech); labels were written before any recording; 15 DEV notes were used to fix the prompt and pick the model. Details: [`eval/results.txt`](eval/results.txt), D-49.
 
-## Compared with similar tools
-The UK's StreetLink passes a public alert to the local outreach team; the reporter can opt in to hear the general outcome, which teams report within 14 working days ([StreetLink FAQ](https://streetlink.force.com/Streetlink_faq)), and its app stopped working in 2023 ([Mayor of London](https://www.london.gov.uk/media-centre/mayors-press-release/mayor-calls-for-life-saving-streetlink-app-to-be-reinstated)). US tools such as Outreach Grid and San Mateo County's outreach app route GPS reports to outreach teams for follow-up within about 24 hours ([San Mateo County](https://www.smcgov.org/isd/homeless-outreach-request-app)). Raat Rescue Ops works on the same night: a van, a shelter bed on road times, the shelter's yes or no, and a live tracker for the reporter.
+## Why it beats the usual approach
+
+| | Report-and-refer tools (UK StreetLink, US outreach apps) | Raat Rescue Ops |
+|---|---|---|
+| When someone acts | alert passed to an outreach team; follow-up within about 24 hours (San Mateo) | the same night: a van takes the case on a live board |
+| Where the person goes | decided later by the outreach team | code picks a suitable shelter with a free bed on real road times, plus a backup |
+| Shelter is full | left to the outreach team | caretaker taps "can't take"; the case re-routes itself to the backup |
+| Person refuses help | left to the outreach team | refusal reason logged; below 10°C a re-check is scheduled 2 h later |
+| The person who reported | can opt in to hear a general outcome, reported within 14 working days (StreetLink) | a live tracker until "safe tonight", and can send the van updates |
+
+Sources: [StreetLink FAQ](https://streetlink.force.com/Streetlink_faq); StreetLink's app stopped working in 2023 ([Mayor of London](https://www.london.gov.uk/media-centre/mayors-press-release/mayor-calls-for-life-saving-streetlink-app-to-be-reinstated)); [San Mateo County outreach app](https://www.smcgov.org/isd/homeless-outreach-request-app). In Delhi, DUSIB's Rain Basera app and the 14461 helpline take reports; Raat Rescue Ops is the layer behind them, not a replacement.
 
 ## Try it in 2 minutes
 1. Open the [live app](https://main.dfj1qn8mebo0c.amplifyapp.com). On **Report**, describe someone (Hindi or English), pick a Delhi landmark, send. A tracker opens.
@@ -103,13 +137,19 @@ These are shared demo accounts on the live system, so you may see other judges' 
 - **Staff sign-in is username and password** (Cognito). Staff cannot register themselves, by design: anyone who could would be able to move real cases. The control room adds each login (*Staff* tab) with a one-time password. "Sign in with Google" is the production next step: Cognito supports Google as an identity provider, but Google only proves who someone is, so the control room would still approve their role.
 
 ## Run it yourself
-Layout:
-- `pipeline/`: DUSIB public shelter-occupancy scraper and analysis (shelter data source and evidence).
-- `backend/`: AWS SAM app (`template.yaml`), Python Lambdas in `functions/`, shared logic in `shared/`.
-- `web/`: React + Vite app with the four screens.
-- `eval/`: intake evaluation on real recorded voice notes (see `eval/README.md`).
-- `tests/`: 116 unit tests (standard library `unittest`, `moto` for S3).
-- `data/`: parsed DUSIB shelter CSVs (names, capacity, nightly counts only).
+```
+backend/template.yaml   AWS SAM: API, Lambdas, Cognito, S3, schedules
+backend/functions/      api (case API), enrich (AI intake, voice, faces),
+                        recheck, coordinator (assistant, morning report), shelters
+backend/shared/         rules.py (priority, shelter choice), store.py (case state machine)
+web/                    React + Vite app: Report, Van, Shelter, Control room
+pipeline/               DUSIB shelter-occupancy scraper and analysis
+eval/                   intake evaluation on real recorded voice notes
+tests/                  117 unit tests (unittest, moto for S3)
+data/                   parsed DUSIB shelter CSVs (names, capacity, nightly counts)
+video/                  scripted demo video: recorder, Sarvam TTS voice-over, ffmpeg build
+docs/                   architecture, demo script, design
+```
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -155,8 +195,9 @@ aws amplify start-deployment --region ap-southeast-2 --app-id <AmplifyAppId> --b
 ## Data and privacy
 All demo cases are staged by the team. No real homeless people's photos or data are used; faces in uploaded photos are blurred (Rekognition finds them), and photos are re-encoded on the phone so their hidden metadata is not uploaded (the photo's time and place are read first and sent as case fields). Raw DUSIB HTML is not committed because it lists staff phone numbers.
 
-## Team FrostByte
-Akshat Agrawal (lead), Ishita Solanki, Hemang Dubey.
+## Team
+
+**Team FrostByte:** Akshat Agrawal (lead) · Ishita Solanki · Hemang Dubey
 
 ## License
-MIT, see [`LICENSE`](LICENSE). Shelter data comes from DUSIB's public nightly reports.
+Code: [MIT](LICENSE). Shelter data: DUSIB's public nightly occupancy reports ([delhishelterboard.in](https://delhishelterboard.in/)). Forecast: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Map tiles and routing: Amazon Location Service. Demo video voice-over: [Sarvam AI](https://www.sarvam.ai/) Bulbul text-to-speech; every person in the video is fictional and every case staged.
