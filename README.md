@@ -4,7 +4,7 @@
 
 **WeMakeDevs Winter Hacks 2026 (AWS Builder Center, Bharat Builds Tour Event 03) · Team FrostByte**
 
-[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/8S9RHk5p8I8) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-143%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/8S9RHk5p8I8) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-144%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 ![The public Report screen: tonight's lowest temperature, empty beds counted from DUSIB data, a "Call 112 first" banner and the report form](docs/img/report.png)
 
@@ -26,7 +26,7 @@ Raat Rescue Ops connects the reporter, control room, van and shelter on one case
 | | | |
 |:---:|:---:|:---:|
 | **10,957**<br>median unused places across reporting shelters on 23 nights | **204**<br>unidentified bodies found on Delhi's streets, 1 Dec 2025 to 6 Jan 2026 | **24 / 74**<br>overflow observations where the nearest other reporting shelter had a different listed purpose |
-| **25 / 25**<br>people counted right from real Hindi/Hinglish voice notes (keyword baseline: 15/25) | **24 / 25**<br>condition flags (elderly, sick, injured…) exactly right, held-out TEST set scored once (baseline: 15/25) | **143**<br>unit tests; every push to `main` is tested, then deployed |
+| **25 / 25**<br>people counted right from real Hindi/Hinglish voice notes (keyword baseline: 15/25) | **24 / 25**<br>condition flags (elderly, sick, injured…) exactly right, held-out TEST set scored once (baseline: 15/25) | **144**<br>unit tests; every push to `main` is tested, then deployed |
 
 Run `python3 pipeline/analyze_overflow.py` with the included snapshot. See the source and limits of the mortality figure in [`project.md`](project.md) §3. Intake scores: [`eval/results.txt`](eval/results.txt).
 
@@ -144,7 +144,7 @@ backend/shared/         rules.py (priority, shelter choice), store.py (case stat
 web/                    React + Vite app: Report, Van, Shelter, Control room
 pipeline/               DUSIB shelter-occupancy scraper and analysis
 eval/                   intake evaluation on real recorded voice notes
-tests/                  143 unit tests (unittest, moto for S3)
+tests/                  144 unit tests (unittest, moto for S3)
 data/                   parsed DUSIB shelter CSVs (names, capacity, nightly counts)
 video/                  scripted demo video: recorder, Sarvam TTS voice-over, ffmpeg build
 docs/                   architecture, demo script, design
