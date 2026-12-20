@@ -117,9 +117,31 @@ def _resp(code, body):
     return {"statusCode": code, "headers": {"content-type": "application/json"}, "body": json.dumps(body, default=str)}
 
 
+def email_team(report):
+    """Send the report to the addresses in s3://DATA_BUCKET/config/report_emails.json (kept out of git).
+    SES is in sandbox: every address must be verified, and the first one is also the sender."""
+    try:
+        raw = json.loads(S3.get_object(Bucket=BUCKET, Key="config/report_emails.json")["Body"].read())
+    except S3.exceptions.NoSuchKey:
+        return 0
+    to = ops.report_recipients(raw)
+    if not to:
+        return 0
+    subject, body = ops.report_email(report, os.environ.get("APP_URL", ""))
+    boto3.client("sesv2").send_email(FromEmailAddress=to[0], Destination={"ToAddresses": to},
+                                     Content={"Simple": {"Subject": {"Data": subject}, "Body": {"Text": {"Data": body}}}})
+    return len(to)
+
+
 def handler(event, context):
-    if "routeKey" not in event:  # EventBridge cron
-        return {"night_of": morning_report()["night_of"]}
+    if "routeKey" not in event:  # EventBridge cron: only the 06:00 run emails, so demo clicks never spam the team
+        report = morning_report()
+        try:
+            sent = email_team(report)
+        except Exception as e:  # the report is already saved; a mail failure must not hide it
+            print(f"morning report email failed: {e!r}")
+            sent = 0
+        return {"night_of": report["night_of"], "emailed": sent}
     claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
     if "coordinator" not in str(claims.get("cognito:groups", "")).strip("[]").replace(",", " ").split():
         return _resp(403, {"error": "coordinator login needed"})

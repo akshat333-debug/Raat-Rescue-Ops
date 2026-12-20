@@ -10,6 +10,7 @@ import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
 import { initialLang, Lang, said, STR, useT } from './i18n'
 import { drop, keep, offline, waiting } from './outbox'
+import { onCase, onPing } from './live'
 
 // the map library is most of the bundle: load it only on screens that show a map
 const LazyMap = lazy(() => import('./CaseMap'))
@@ -82,16 +83,17 @@ function useCases() {
   }, [])
   useEffect(() => {
     reload()
-    // shortcut: 5 s polling until live updates (tasklist Day 3); skipped while the tab is hidden, refreshed on return
+    // AppSync pings refetch at once (D-72); 10 s polling stays as the fallback. Skipped while the tab is hidden.
     const tick = () => document.hidden || reload()
-    const t = setInterval(tick, 5000)
+    const t = setInterval(tick, 10000)
+    const off = onPing('board', tick)
     document.addEventListener('visibilitychange', tick)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
+    return () => { clearInterval(t); off(); document.removeEventListener('visibilitychange', tick) }
   }, [reload])
   return { cases, at, loaded, error, setError, reload, toasts }
 }
 
-// is the board live? polls run every 5 s; past 20 s without one the board says how old it is
+// is the board live? live pings, else a poll every 10 s; past 20 s without one the board says how old it is
 function Freshness({ at }) {
   const [now, setNow] = useState(0)
   useEffect(() => {
@@ -198,7 +200,8 @@ function MyReports({ reports, onOpen }) {
       }, () => {}))
     get()
     const i = setInterval(get, 15000)
-    return () => clearInterval(i)
+    const offs = reports.map((r) => onCase(r.id, get))
+    return () => { clearInterval(i); offs.forEach((f) => f()) }
   }, [reports])
   if (!reports.length) return null
   return (
@@ -229,8 +232,9 @@ function Track({ id, onDone }) {
     if (over) return // a closed report never changes again
     const get = () => document.hidden || api(`/track/${id}`).then(setT, () => setT((x) => x || { state: 'reported' }))
     get()
-    const i = setInterval(get, 5000)
-    return () => clearInterval(i)
+    const i = setInterval(get, 10000)
+    const off = onCase(id, get)
+    return () => { clearInterval(i); off() }
   }, [id, over])
   if (!t) return <section className="tracker" role="status"><p className="muted"><Loader2 className="spin" size={18} /> {T.checking}</p></section>
   const state = t.state

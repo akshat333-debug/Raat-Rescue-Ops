@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 20, README restructured (D-71).
+**Last updated:** Dec 20, AppSync live updates (D-72), SES morning email (D-73), README without known limits.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Left (Akshat):** submit before Dec 20 midnight IST. Repo is public, video is up.
 
@@ -57,12 +57,12 @@
 - [x] Cognito user pool with groups; login on the web app (D-30): pool, 4 groups, JWT authorizer, role checks with 6 tests, web sign-in with first-login password change. Board without a token gives 401
 
 ## Next: Day 3 (Dec 19)
-- [ ] Live updates: AppSync (fallback: 5 s polling). Kept polling for now (D-34); do only if time is left
+- [x] Live updates: AppSync pings, 10 s polling as fallback (D-72)
 - [x] Caretaker screen: incoming with ETA; confirm arrival closes the case; "can't take" with reason → auto re-route to backup, denial logged (D-32). Checked live
 - [x] Refusal flow: reason + blanket; EventBridge Scheduler re-check after 2 h when the minimum is below 10°C (D-21); case returns to the queue (D-33). Checked live; cold path on a labelled test case
 - [x] Coordinator screen: map + board; Strands agent with tools (list or filter cases, waiting too long, summarise, propose reassignment); human confirms each action (D-34). Agent checked live (18 s)
 - [x] Morning report Lambda (06:00 IST cron + "Make report now"): counts in code, LLM narrative, shown in app (D-34)
-- [ ] SES email of the morning report to verified team addresses (needs the team's OK and verified emails)
+- [x] SES email of the 06:00 morning report (D-73); [ ] team: send their emails, click the AWS verification mail
 - [x] Polly Kajal audio for crew instructions (D-34): "Hear in Hindi" on the crew's own cases
 - [x] Scorer `eval/score_intake.py` with 6 tests, written before any labels exist (D-36)
 - [x] DEV scored vs keyword baseline; prompt fixes from DEV (D-49)
@@ -74,7 +74,7 @@
 - [ ] Run the demo script cleanly with 3 browsers (needs staff passwords) (report → delivered; refusal → re-check; can't take → re-route; agent proposal; morning report)
 - [x] Secrets and contact-details scan; evidence fact-check (D-35, D-36)
 - [x] Full live run of every flow via the deployed system; re-route timing fix; assistant state fix; safety audit (D-39)
-- [ ] Audits before submit: requirements vs judging brief after the browser run of the staff screens
+- [x] Audit against the judging brief (Dec 20): all five met; gaps: one commit author, re-check firing not shown live
 - [x] TEST scored once: GLM-5 count 25/25, flags 24/25, landmark 14/23 vs baseline 15, 15, 2 (D-49, `eval/results.txt`)
 - [x] README for judges, architecture diagram (`docs/architecture.md`) (D-35)
 - [x] Video script with timings and narration: `docs/video-script.md`; known limits listed in `README.md`

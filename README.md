@@ -4,7 +4,7 @@
 
 **WeMakeDevs Winter Hacks 2026 (AWS Builder Center, Bharat Builds Tour Event 03) · Team FrostByte**
 
-[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/8S9RHk5p8I8) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-117%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/8S9RHk5p8I8) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-122%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 ![The public Report screen: tonight's lowest temperature, empty beds counted from DUSIB data, a "Call 112 first" banner and the report form](docs/img/report.png)
 
@@ -22,7 +22,7 @@ Delhi has about 10,000 empty night-shelter beds on a winter night, yet every win
 | | | |
 |:---:|:---:|:---:|
 | **~10,000**<br>empty shelter beds a night, summed from DUSIB's nightly reports for 382 shelters | **204**<br>unidentified bodies found on Delhi's streets, 1 Dec 2025 to 6 Jan 2026 | **15**<br>rescue vans for the whole city: the night operation is the gap |
-| **25 / 25**<br>people counted right from real Hindi/Hinglish voice notes (keyword baseline: 15/25) | **24 / 25**<br>condition flags (elderly, sick, shivering…) exactly right, held-out TEST set scored once (baseline: 15/25) | **117**<br>unit tests; every push to `main` is tested, then deployed |
+| **25 / 25**<br>people counted right from real Hindi/Hinglish voice notes (keyword baseline: 15/25) | **24 / 25**<br>condition flags (elderly, sick, shivering…) exactly right, held-out TEST set scored once (baseline: 15/25) | **122**<br>unit tests; every push to `main` is tested, then deployed |
 
 Bed count: re-run `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Bodies and vans: sources in [`project.md`](project.md) §3. Intake scores: [`eval/results.txt`](eval/results.txt).
 
@@ -33,7 +33,7 @@ Bed count: re-run `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Bodi
 | Idea and impact: a real problem, a real person | [The problem](#the-problem) · [Why it beats the usual approach](#why-it-beats-the-usual-approach) |
 | Built on AWS | [How AWS is used](#how-aws-is-used) · [`docs/architecture.md`](docs/architecture.md) · [`backend/template.yaml`](backend/template.yaml) |
 | Design and usability | [Live app](https://main.dfj1qn8mebo0c.amplifyapp.com) on a phone · Hindi voice in, Hindi voice out · [`docs/design.md`](docs/design.md) |
-| Execution: it works | [Try it in 2 minutes](#try-it-in-2-minutes) with shared staff logins · [CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) · [measured intake](#ai-that-suggests-code-that-decides) · [known limits](#known-limits-honest-list) |
+| Execution: it works | [Try it in 2 minutes](#try-it-in-2-minutes) with shared staff logins · [CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) · [measured intake](#ai-that-suggests-code-that-decides) |
 | Demo video, ≤ 3 min | [youtu.be/8S9RHk5p8I8](https://youtu.be/8S9RHk5p8I8) |
 | Every decision and why | [`decisions.md`](decisions.md) (D-1 to D-70) |
 
@@ -73,6 +73,8 @@ flowchart LR
 | **Amazon Location Service** | Landmark search, road-time route matrix for shelter choice, map tiles |
 | **Amazon Rekognition** | Finds faces in spotter photos so they are blurred before anyone sees them |
 | **Amazon Cognito** | Staff logins in groups: crew, caretaker, coordinator |
+| **AWS AppSync** (subscriptions) | Live updates: every case write pings open screens, which refetch at once (pings carry no case data; reporters listen on a hash of their case id) |
+| **Amazon SES** | Emails the 06:00 morning report to the team (verified addresses, kept out of git) |
 | **Amazon S3** | Cases with their full event history (conditional writes, no double claims), shelters, media |
 | **EventBridge Scheduler** and cron | One-time re-check 2 h after a cold-night refusal; 06:00 morning report; daily DUSIB shelter refresh |
 | **AWS SAM**, **Amplify Hosting**, GitHub Actions (OIDC) | Infrastructure as code; every push to `main` is tested, then deployed |
@@ -125,17 +127,6 @@ These are shared demo accounts on the live system, so you may see other judges' 
 
 **Honesty:** every case in the demo is staged by the team. Shelter data, road times, forecasts and all AWS calls are real.
 
-## Known limits (honest list)
-- **Live updates:** screens refresh every 5 s (polling), not pushed (`web/src/App.jsx`). Fine for 15 vans; AppSync would replace it.
-- **Open list:** one S3 read per open case, in parallel (`backend/shared/store.py`); closed cases move to `closed/`, so the board reads only open ones (about 0.05-0.2 s inside the server). Fine for a few hundred open at once; an index object would be next.
-- **Caretakers** are tied to one shelter by the control room; the API refuses a caretaker acting on a case going elsewhere. Assignments are kept in S3, not in Cognito.
-- **Spotter reports are public** (no login, by design: anyone can report). They are throttled and capped per day (see *Try it*); there is no other abuse filter, and the coordinator cancels false reports.
-- **Shelter beds** come from DUSIB's daily public report, so spare-bed counts can be a day old. The date is shown next to every count.
-- **Typed landmarks are picked, not guessed.** One name can match many places (five "Hanuman Mandir" in five areas; "Jama Masjid" once geocoded to a mosque 10 km away). The spotter chooses from up to 5 Delhi matches, each shown with its area, so the choice relies on the spotter reading the areas.
-- **Paid AI routes are rate-limited** for the public demo logins: assistant 1 call per 5 s, morning report 1 per 10 s, new reports 1 per second, place lookups 2 per second.
-- **Morning report** is shown in the app only; email (SES) is not built.
-- **Staff sign-in is username and password** (Cognito). Staff cannot register themselves, by design: anyone who could would be able to move real cases. The control room adds each login (*Staff* tab) with a one-time password. "Sign in with Google" is the production next step: Cognito supports Google as an identity provider, but Google only proves who someone is, so the control room would still approve their role.
-
 ## Run it yourself
 ```
 backend/template.yaml   AWS SAM: API, Lambdas, Cognito, S3, schedules
@@ -145,7 +136,7 @@ backend/shared/         rules.py (priority, shelter choice), store.py (case stat
 web/                    React + Vite app: Report, Van, Shelter, Control room
 pipeline/               DUSIB shelter-occupancy scraper and analysis
 eval/                   intake evaluation on real recorded voice notes
-tests/                  117 unit tests (unittest, moto for S3)
+tests/                  122 unit tests (unittest, moto for S3)
 data/                   parsed DUSIB shelter CSVs (names, capacity, nightly counts)
 video/                  scripted demo video: recorder, Sarvam TTS voice-over, ffmpeg build
 docs/                   architecture, demo script, design

@@ -78,6 +78,7 @@ jobs:
           VITE_MAP_KEY=$(aws location describe-key --key-name raat-rescue-ops-map --query Key --output text)
           echo "::add-mask::$VITE_MAP_KEY"
           export VITE_MAP_KEY VITE_API_URL=$(out ApiUrl) VITE_COGNITO_CLIENT_ID=$(out UserPoolClientId)
+          export VITE_LIVE_URL=$(out LiveRealtimeUrl) VITE_LIVE_HOST=$(out LiveHost) VITE_LIVE_KEY=$(out LiveKey)
           npm ci
           npm run build
       - name: Deploy site

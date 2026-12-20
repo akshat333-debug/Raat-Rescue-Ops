@@ -114,3 +114,23 @@ def crew_instruction(case):
     if case.get("call_112"):
         parts.append("मेडिकल केस है, पहले 112 पर कॉल करें।")
     return " ".join(parts)
+
+
+def report_email(report, app_url):
+    """Plain-text email of a morning report: the written summary, then the raw counts it was written from."""
+    c = report["counts"]
+    lines = [f"{k.replace('_', ' ')}: {v}" for k, v in c.items() if not isinstance(v, dict) and v is not None]
+    lines += [f"refused ({r}): {n}" for r, n in c.get("refusals", {}).items()]
+    lines += [f"shelter said no ({r}): {n}" for r, n in c.get("shelter_denials", {}).items()]
+    body = "\n".join([report["narrative"], "", "Numbers:", *lines, "", f"Open the control room: {app_url}",
+                      "Every case on the demo system is staged by the team."])
+    return f"Raat Rescue Ops: morning report for the night of {report['night_of']}", body
+
+
+def report_recipients(raw):
+    out = []
+    for a in raw if isinstance(raw, list) else []:
+        a = a.strip() if isinstance(a, str) else ""
+        if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", a) and a not in out:
+            out.append(a)
+    return out

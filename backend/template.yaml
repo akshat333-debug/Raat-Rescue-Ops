@@ -8,6 +8,9 @@ Globals:
     Architectures: [arm64]
     Timeout: 10
     MemorySize: 256
+    Environment:
+      Variables:
+        APPSYNC_URL: !GetAtt LiveApi.GraphQLUrl  # case writes ping open screens (shared/live.py, D-72)
 
 Resources:
   DataBucket:  # cases/<id>.json (state + event log) and shelters.json; DynamoDB is blocked here (D-25)
@@ -103,6 +106,10 @@ Resources:
           USER_POOL_ID: !Ref UserPool  # a coordinator may hand a case only to a real van login
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - Statement:
+            - Effect: Allow  # live ping after a case write; the only field it may call
+              Action: appsync:GraphQL
+              Resource: !Sub "${LiveApi.Arn}/types/Mutation/fields/publish"
         - LambdaInvokePolicy: {FunctionName: !Ref EnrichFunction}
         - Statement:
             - Effect: Allow
@@ -158,6 +165,10 @@ Resources:
           DATA_BUCKET: !Ref DataBucket
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - Statement:
+            - Effect: Allow  # live ping after a case write; the only field it may call
+              Action: appsync:GraphQL
+              Resource: !Sub "${LiveApi.Arn}/types/Mutation/fields/publish"
 
   SchedulerRole:  # lets EventBridge Scheduler invoke RecheckFunction, nothing else
     Type: AWS::IAM::Role
@@ -199,6 +210,10 @@ Resources:
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
         - Statement:
+            - Effect: Allow  # live ping after a case write; the only field it may call
+              Action: appsync:GraphQL
+              Resource: !Sub "${LiveApi.Arn}/types/Mutation/fields/publish"
+        - Statement:
             - Effect: Allow
               Action: [transcribe:StartTranscriptionJob, transcribe:GetTranscriptionJob]
               Resource: "*"
@@ -227,8 +242,17 @@ Resources:
         Variables:
           DATA_BUCKET: !Ref DataBucket
           USER_POOL_ID: !Ref UserPool  # van logins = members of the crew group
+          APP_URL: https://main.dfj1qn8mebo0c.amplifyapp.com
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - Statement:
+            - Effect: Allow  # live ping after a case write; the only field it may call
+              Action: appsync:GraphQL
+              Resource: !Sub "${LiveApi.Arn}/types/Mutation/fields/publish"
+        - Statement:
+            - Effect: Allow  # morning report email; SES sandbox limits it to verified addresses
+              Action: ses:SendEmail
+              Resource: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
         - Statement:
             - Effect: Allow
               Action: bedrock-mantle:CreateInference
@@ -259,11 +283,52 @@ Resources:
           DATA_BUCKET: !Ref DataBucket
       Policies:
         - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - Statement:
+            - Effect: Allow  # live ping after a case write; the only field it may call
+              Action: appsync:GraphQL
+              Resource: !Sub "${LiveApi.Arn}/types/Mutation/fields/publish"
       Events:
         Daily:  # 12:30 IST, after caretakers report the previous night
           Type: ScheduleV2
           Properties:
             ScheduleExpression: cron(0 7 * * ? *)
+
+  # Live updates (D-72): a write pings "board" and the case's hashed topic; screens refetch at once, polling stays as backup.
+  # Pings carry no case data. Screens subscribe with the public API key; only the Lambdas (IAM) can publish.
+  LiveApi:
+    Type: AWS::AppSync::GraphQLApi
+    Properties:
+      Name: raat-rescue-ops-live
+      AuthenticationType: API_KEY
+      AdditionalAuthenticationProviders: [{AuthenticationType: AWS_IAM}]
+  LiveKey:
+    Type: AWS::AppSync::ApiKey
+    Properties: {ApiId: !GetAtt LiveApi.ApiId, Expires: 1822348800}  # 2027-10-01; AppSync allows at most a year
+  LiveSchema:
+    Type: AWS::AppSync::GraphQLSchema
+    Properties:
+      ApiId: !GetAtt LiveApi.ApiId
+      Definition: |
+        type Ping @aws_iam @aws_api_key { topic: String! }
+        type Query { ok: String }
+        type Mutation { publish(topic: String!): Ping @aws_iam }
+        type Subscription { onPing(topic: String!): Ping @aws_subscribe(mutations: ["publish"]) }
+        schema { query: Query mutation: Mutation subscription: Subscription }
+  LiveNone:
+    Type: AWS::AppSync::DataSource
+    Properties: {ApiId: !GetAtt LiveApi.ApiId, Name: none, Type: NONE}
+  LivePublish:
+    Type: AWS::AppSync::Resolver
+    DependsOn: LiveSchema
+    Properties:
+      ApiId: !GetAtt LiveApi.ApiId
+      TypeName: Mutation
+      FieldName: publish
+      DataSourceName: !GetAtt LiveNone.Name
+      Runtime: {Name: APPSYNC_JS, RuntimeVersion: 1.0.0}
+      Code: |
+        export function request(ctx) { return { payload: ctx.args } }
+        export function response(ctx) { return ctx.result }
 
 Outputs:
   ApiUrl:
@@ -276,3 +341,9 @@ Outputs:
     Value: !Ref UserPoolClient
   MapKeyName:  # value: aws location describe-key --key-name raat-rescue-ops-map --query Key
     Value: raat-rescue-ops-map
+  LiveRealtimeUrl:
+    Value: !GetAtt LiveApi.RealtimeUrl
+  LiveHost:  # the GraphQL host the realtime handshake names
+    Value: !Select [2, !Split ["/", !GetAtt LiveApi.GraphQLUrl]]
+  LiveKey:  # public by design: it can only subscribe to pings that carry no data
+    Value: !GetAtt LiveKey.ApiKey

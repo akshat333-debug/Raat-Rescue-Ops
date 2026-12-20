@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 
 from botocore.exceptions import ClientError
 
+from . import live
+
 PREFIX = "cases/"
 ARCHIVE = "closed/"  # closed cases move here, so the board reads only open ones
 REQUEUE_CLEARS = ("crew_id", "destination", "backup")  # back in the queue: no van holds it, no shelter expects it
@@ -88,6 +90,7 @@ class CaseStore:
             if _precondition_failed(e):
                 raise Conflict(case["case_id"]) from e
             raise
+        live.ping(case["case_id"])
 
     def _move(self, case_id, from_states, to_state, actor, extra=None, reason=None):
         case, etag = self._read(case_id, (PREFIX,))

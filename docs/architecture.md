@@ -86,5 +86,5 @@ stateDiagram-v2
 
 ## Why these choices
 - **S3 instead of DynamoDB:** an organisation policy on our account blocks creating DynamoDB tables; S3 `If-Match` / `If-None-Match` gives the same "only one crew can claim" guarantee (D-25).
-- **Polling every 5 s instead of AppSync:** enough for a 15-van city; kept simple (D-34).
+- **Live updates through AppSync (D-72):** each case write pings topic `board` and sha256(case id); screens refetch through the normal API. Pings carry no data, only Lambdas (IAM) may publish, and a 10 s poll stays as the fallback.
 - **Region ap-southeast-2:** the only region our account can use.

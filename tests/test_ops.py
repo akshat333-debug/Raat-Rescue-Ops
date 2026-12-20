@@ -106,5 +106,24 @@ class CrewInstructionTest(unittest.TestCase):
         self.assertNotIn("None", t)
 
 
+class ReportEmailTest(unittest.TestCase):
+    REPORT = {"night_of": "2026-12-19", "narrative": "Three cases came in. Two were delivered.",
+              "counts": {"reported": 3, "delivered": 2, "still_open": 1, "median_minutes_to_delivery": None,
+                         "refusals": {"afraid of theft": 1}, "shelter_denials": {}}}
+
+    def test_subject_names_the_night_and_body_has_text_and_numbers(self):
+        subject, body = ops.report_email(self.REPORT, "https://app.example")
+        self.assertEqual(subject, "Raat Rescue Ops: morning report for the night of 2026-12-19")
+        self.assertIn("Two were delivered.", body)
+        self.assertIn("delivered: 2", body)
+        self.assertIn("refused (afraid of theft): 1", body)
+        self.assertNotIn("None", body)
+        self.assertIn("https://app.example", body)
+
+    def test_only_clean_addresses_are_kept(self):
+        self.assertEqual(ops.report_recipients(["a@x.org", " B@y.in ", "bad", "", 5, "a@x.org"]),
+                         ["a@x.org", "B@y.in"])
+
+
 if __name__ == "__main__":
     unittest.main()
