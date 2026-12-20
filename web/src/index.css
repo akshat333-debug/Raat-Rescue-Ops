@@ -334,7 +334,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .toasts li.hot { border-left-color: var(--ember); }
 
 /* map popups */
-.stage-map .maplibregl-popup-content { background: #1f2c4a; color: var(--frost); font-family: Mukta, system-ui, sans-serif; font-size: .88rem;
+.stage-map .maplibregl-popup-content { white-space: pre-line; max-height: 40vh; overflow-y: auto; background: #1f2c4a; color: var(--frost); font-family: Mukta, system-ui, sans-serif; font-size: .88rem;
   border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: 0 .5rem 1.5rem #0009; padding: .45rem .75rem; }
 .stage-map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: #1f2c4a; }
 .stage-map .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: #1f2c4a; }

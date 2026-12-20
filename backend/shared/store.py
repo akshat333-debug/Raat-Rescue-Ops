@@ -19,6 +19,12 @@ REQUEUE_CLEARS = ("crew_id", "destination", "backup", "crew_purpose", "recheck_d
 PROTECTED = {"case_id", "state", "events", "notes", "crew_id", "created_at", "created_by", "updated_at"}
 
 
+def shelter_label(s):
+    if not s or not s.get("shelter_id"):
+        return (s or {}).get("name")
+    return f"DUSIB {s['shelter_id']}" + (f" · {s['name']}" if s.get("name") else "")
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -232,7 +238,7 @@ class CaseStore:
             if state in ALLOWED_FROM or state == "claimed":
                 times[state] = event["at"]
         return {"state": case["state"], "updated_at": case["updated_at"], "times": times,
-                "shelter": (case.get("destination") or {}).get("name")}
+                "shelter": shelter_label(case.get("destination"))}
 
     def get_case(self, case_id):
         case, _ = self._read(case_id)

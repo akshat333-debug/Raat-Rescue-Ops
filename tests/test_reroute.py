@@ -132,6 +132,16 @@ class RerouteTest(unittest.TestCase):
         c = self.app.S.get_case(self.cid)
         self.assertEqual((c["destination"]["name"], c["backup"]["name"]), ("Near", "Middle"))
 
+    def test_same_name_reroute_changes_tracker_and_history_by_id(self):
+        catalog = {**SHELTERS, "002": {**SHELTERS["002"], "name": "Near"}}
+        self.app.S3.put_object(Bucket="rro-data", Key="shelters.json", Body=json.dumps(catalog).encode())
+        store = self.app.S
+        self.assertEqual(store.tracking(self.cid)["shelter"], "DUSIB 001 · Near")
+        self.assertEqual(self.deny()["statusCode"], 200)
+        self.assertEqual(store.get_case(self.cid)["denied_shelters"][0]["shelter_id"], "001")
+        self.assertEqual(store.tracking(self.cid)["shelter"], "DUSIB 002 · Near")
+        self.assertIn("shelter chosen: DUSIB 002 · Near", [e["to"] for e in store.history(self.cid)])
+
     def test_cant_take_moves_the_case_to_the_backup(self):
         self.assertEqual(self.deny()["statusCode"], 200)
         c = self.app.S.get_case(self.cid)

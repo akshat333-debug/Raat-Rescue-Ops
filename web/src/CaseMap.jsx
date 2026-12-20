@@ -3,6 +3,7 @@ import { Box, Maximize2 } from 'lucide-react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { shelterLabel } from './shelter'
 import { api } from './api'
 
 // Amazon Location map tiles; the key only allows tiles and only from our web origins (backend/template.yaml MapKey)
@@ -53,7 +54,7 @@ export default function CaseMap({ cases, focus }) {
       m.addSource('shelters', {
         type: 'geojson',
         data: points(shelters, (s) => ({
-          label: `${s.name}: ${s.spare_beds == null ? 'no recent count' : `${s.spare_beds} spare beds (${s.night_date})`}`,
+          label: `${shelterLabel(s)}: ${s.spare_beds == null ? 'no recent count' : `${s.spare_beds} spare beds (${s.night_date})`}`,
           spare: s.spare_beds ?? null,
         })),
       })
@@ -100,7 +101,11 @@ export default function CaseMap({ cases, focus }) {
         beat()
       }
       for (const layer of ['shelters', 'cases'])
-        m.on('click', layer, (e) => new maplibregl.Popup().setLngLat(e.lngLat).setText(e.features[0].properties.label).addTo(m))
+        m.on('click', layer, (e) => {
+          const labels = e.features.map((f) => f.properties.label)
+          const text = layer === 'shelters' ? [...new Set(labels)].join('\n\n') : labels[0]
+          new maplibregl.Popup().setLngLat(e.lngLat).setText(text).addTo(m)
+        })
       setReady(true)
     })
     return () => { map.current = null; m.remove() }

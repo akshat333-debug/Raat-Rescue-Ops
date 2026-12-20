@@ -5,6 +5,7 @@ import {
   Loader2, LocateFixed, LogOut, MapPin, Megaphone, MessageSquare, Mic, Navigation, Phone, RadioTower, Route, Send, ShieldCheck, Square,
   Thermometer, Truck, UserPlus, Volume2, X,
 } from 'lucide-react'
+import { shelterLabel } from './shelter'
 import { currentSnapshot, confirmed } from './assistant'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
@@ -179,7 +180,7 @@ function NearShelters({ pos }) {
       <ul>
         {list.map((s) => (
           <li key={s.shelter_id}>
-            <span><strong>{s.name}</strong><small>{T.nearLine(s.km.toFixed(1), s.spare_beds, s.purpose)} · {s.night_date}</small></span>
+            <span><strong>{shelterLabel(s)}</strong><small>{T.nearLine(s.km.toFixed(1), s.spare_beds, s.purpose)} · {s.night_date}</small></span>
             <a className="button" href={directions(s)} target="_blank" rel="noreferrer"><Navigation size={16} /> {T.go}</a>
           </li>
         ))}
@@ -782,10 +783,10 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
         <div className="ticket">
           <div>
             <small>{hasHold(c) ? `${c.hold.count} held until ${new Date(c.hold.until * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute:'2-digit' })} IST` : 'Suggested · no active hold'}</small>
-            <strong>{c.destination.name}</strong>
-            <span className="muted small">{c.destination.purpose} · DUSIB no. {c.destination.shelter_id}, {c.destination.spare_beds ?? 'unknown'} spare at search
+            <strong>{shelterLabel(c.destination)}</strong>
+            <span className="muted small">{c.destination.purpose} · {c.destination.spare_beds ?? 'unknown'} spare at search
               {c.destination.night_date && ` (count of ${c.destination.night_date})`}</span>
-            {c.backup && <span className="muted small">Backup: {c.backup.name} (no. {c.backup.shelter_id}), {mins(c.backup.road_minutes)} min</span>}
+            {c.backup && <span className="muted small">Backup: {shelterLabel(c.backup)}, {mins(c.backup.road_minutes)} min</span>}
           </div>
           <div className="eta" aria-label={`${mins(c.destination.road_minutes)} minutes by road`}>
             <strong>{mins(c.destination.road_minutes)}</strong><small>min by road</small>
@@ -793,7 +794,7 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
         </div>
       )}
       {c.denied_shelters?.length > 0 && (
-        <p className="muted small">Said no so far: {c.denied_shelters.map((d) => d.name ? `${d.name} (${d.reason})` : d.reason).join(', ')}</p>
+        <p className="muted small">Said no so far: {c.denied_shelters.map((d) => [shelterLabel(d), d.reason].filter(Boolean).join(' — ')).join(', ')}</p>
       )}
       {c.photo_url && (
         <figure className="photo">
@@ -1093,10 +1094,11 @@ function AddStaff({ onAdded }) {
     setMade(null)
     try {
       const r = await api('/staff', { method: 'POST', body: { username: name.trim().toLowerCase(), role } })
+      let assigned
       if (role === 'caretaker' && shelter)
-        await api(`/staff/${encodeURIComponent(r.username)}/shelter`, { method: 'POST', body: { shelter_id: shelter } })
-          .catch((e2) => setMsg(`Login made, but the shelter was not assigned (${e2.message}). Assign it on the Shelter screen.`))
-      setMade({ ...r, shelter: shelters.find((x) => x.shelter_id === shelter)?.name })
+        assigned = await api(`/staff/${encodeURIComponent(r.username)}/shelter`, { method: 'POST', body: { shelter_id: shelter } })
+          .then(() => shelterLabel(shelters.find((x) => x.shelter_id === shelter)), (e2) => setMsg(`Login made, but the shelter was not assigned (${e2.message}). Assign it on the Shelter screen.`))
+      setMade({ ...r, shelter: assigned })
       setName('')
       onAdded?.()
     } catch (e2) {
@@ -1120,7 +1122,7 @@ function AddStaff({ onAdded }) {
         <label htmlFor="staff-shelter">Their shelter</label>
         <select id="staff-shelter" value={shelter} onChange={(e) => setShelter(e.target.value)}>
           <option value="">Choose later on the Shelter screen</option>
-          {shelters.map((x) => <option key={x.shelter_id} value={x.shelter_id}>{x.name} ({x.shelter_id})</option>)}
+          {shelters.map((x) => <option key={x.shelter_id} value={x.shelter_id}>{shelterLabel(x)}</option>)}
         </select>
       </>)}
       <button className="primary" disabled={busy}>{busy ? <><Loader2 size={16} className="spin" /> Adding…</> : 'Add login'}</button>
@@ -1147,14 +1149,14 @@ function MyShelter({ value, onChange, assign, busy = [] }) {
     return (
       <div className="bar">
         <House size={20} />
-        {value ? <span><strong>{s?.name || value}</strong><small className="muted"> DUSIB no. {value}{s?.spare_beds != null &&
-          `, ${s.spare_beds} free beds (${s.beds_from === 'shelter' ? `you, ${ago(s.beds_at)}` : `DUSIB count of ${s.night_date}`})`}</small></span>
+        {value ? <span><strong>{shelterLabel(s || { shelter_id: value })}</strong><small className="muted">{s?.spare_beds != null &&
+          ` · ${s.spare_beds} free beds (${s.beds_from === 'shelter' ? `you, ${ago(s.beds_at)}` : `DUSIB count of ${s.night_date}`})`}</small></span>
           : <span>No shelter assigned to you yet. Ask the control room to assign one.</span>}
         {value && <Beds sid={value} onSaved={saved} />}
       </div>
     )
   const send = () => api(`/staff/${encodeURIComponent(who)}/shelter`, { method: 'POST', body: { shelter_id: value } })
-    .then(() => setMsg(`${who} now works for ${s?.name}`), (e) => setMsg(e.message))
+    .then(() => setMsg(`${who} now works for ${shelterLabel(s || { shelter_id: value })}`), (e) => setMsg(e.message))
   return (
     <div className="panel">
       <label htmlFor="myshelter">Shelter</label>
@@ -1162,11 +1164,11 @@ function MyShelter({ value, onChange, assign, busy = [] }) {
         <option value="">All shelters</option>
         {busy.length > 0 && (
           <optgroup label="People heading there now">
-            {shelters.filter((x) => busy.includes(x.shelter_id)).map((x) => <option key={x.shelter_id} value={x.shelter_id}>{x.name} ({x.shelter_id})</option>)}
+            {shelters.filter((x) => busy.includes(x.shelter_id)).map((x) => <option key={x.shelter_id} value={x.shelter_id}>{shelterLabel(x)}</option>)}
           </optgroup>
         )}
         <optgroup label="All DUSIB shelters">
-          {shelters.map((x) => <option key={x.shelter_id} value={x.shelter_id}>{x.name} ({x.shelter_id})</option>)}
+          {shelters.map((x) => <option key={x.shelter_id} value={x.shelter_id}>{shelterLabel(x)}</option>)}
         </optgroup>
       </select>
       {value && (
@@ -1278,7 +1280,7 @@ function Board({ role, user }) {
       if (['reported', 'triaged'].includes(c.state))
         return user.groups.includes('crew') && <button className="primary" onClick={() => claim(c)}><Truck size={18} /> Take this case</button>
       if (c.crew_id === crew && ['picked_up', 'rerouted'].includes(c.state) && c.destination && hasHold(c))
-        return <a className="button primary" href={directions(c.destination)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions to {c.destination.name}</a>
+        return <a className="button primary" href={directions(c.destination)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions to {shelterLabel(c.destination)}</a>
       if (c.crew_id === crew && ['picked_up', 'rerouted', 'denied_at_shelter'].includes(c.state))
         return check
       if (c.crew_id !== crew || !CREW_NEXT[c.state]) return null

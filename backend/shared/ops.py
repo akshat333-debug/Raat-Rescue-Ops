@@ -20,7 +20,7 @@ def rows(cases, now):
         out.append({"case_id": c["case_id"], "state": c["state"], "priority": c.get("priority"),
                     "crew": c.get("crew_id"), "flags": c.get("flags", []), "count": c.get("count"),
                     "text": (c.get("text") or c.get("transcript") or "")[:120],
-                    "destination": (c.get("destination") or {}).get("name"),
+                    "destination": store.shelter_label(c.get("destination")),
                     "duplicate_of": c.get("duplicate_of", []),
                     "minutes_since_update": int((now - datetime.fromisoformat(c["updated_at"])).total_seconds() // 60)})
     return out

@@ -10,7 +10,7 @@ POST /cases/{id}/destination     pick shelter + backup by rules on real road tim
 POST /cases/{id}/confirm         crew verifies group size and suitability and holds space
 POST /crews/{crew}/route         {"lat", "lon", "seats"} -> pickup order for this van's claimed cases
 GET  /cases/{id}/audio           Hindi voice instruction for the crew (Polly Kajal), text built in code
-GET  /track/{id}                 public: the reporter follows their case (state + shelter name only)
+GET  /track/{id}                 public: the reporter follows their case (status, times and public shelter label)
 POST /track/{id}/withdraw        public: the reporter withdraws (they left, got help) before a van takes it
 POST /track/{id}/note            public: the reporter adds an update for the crew {"text"} (up to 5, until closed)
 POST /shelters/{id}/beds         caretaker of that shelter: free beds now {"spare_beds"}; routing uses it tonight
@@ -301,7 +301,7 @@ def _destination(cid, actor, details=None):
     d = out["destination"]
     if not d:
         raise ValueError("No reachable shelter found. Contact the control room.")
-    note = f"shelter chosen: {d['name']} (no. {d['shelter_id']})"
+    note = f"shelter chosen: {store.shelter_label(d)}"
     return S.enrich(cid, {**details, **out, "hold": None, "requires_hold": True}, actor=actor, note=note, expected_update=case["updated_at"])
 
 
