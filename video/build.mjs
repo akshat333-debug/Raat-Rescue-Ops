@@ -1,5 +1,5 @@
 // Joins each scene's screen recording (or title card) with its voiceover, then all scenes into one MP4.
-// A scene's kept stretches are joined, then sped up (at most 1.35x) or held on the last frame to match its voice.
+// A scene's kept stretches are joined, then slowed (to 0.8x) or sped up (to 1.35x), then held on the last frame to match its voice.
 // Needs ffmpeg. Usage: node video/build.mjs  ->  video/out/raat-rescue-ops-demo.mp4
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -22,7 +22,7 @@ for (const { id } of scenes) {
   } else {
     const parts = JSON.parse(fs.readFileSync(`${OUT}${id}.json`))
     const V = parts.reduce((s, [a, b]) => s + b - a, 0)
-    const speed = Math.min(Math.max(V / T, 1), 1.35)
+    const speed = Math.min(Math.max(V / T, 0.8), 1.35) // a little slower beats a long frozen frame
     const cuts = parts.map(([a, b], i) => `[0:v]trim=${a.toFixed(3)}:${b.toFixed(3)},setpts=PTS-STARTPTS[p${i}]`).join(';')
     const video = `${cuts};${parts.map((_, i) => `[p${i}]`).join('')}concat=n=${parts.length}:v=1:a=0,setpts=PTS/${speed.toFixed(4)},` +
       `fps=30,tpad=stop_mode=clone:stop_duration=${T.toFixed(3)},trim=0:${T.toFixed(3)},setpts=PTS-STARTPTS[v]`

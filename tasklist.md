@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 20, D-64 sign-in with autofill, D-65 Add staff in Control room.
+**Last updated:** Dec 20, demo video built (D-69).
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
 
@@ -79,7 +79,8 @@
 - [x] README for judges, architecture diagram (`docs/architecture.md`) (D-35)
 - [x] Video script with timings and narration: `docs/video-script.md`; known limits listed in `README.md`
 - [x] UI redesign (night theme, progress rail, chips, spotter confirmation), repo cleanup, MIT LICENSE, README rewrite (D-41)
-- [ ] Record the 3-minute video (shows AWS; staged cases labelled) → YouTube
+- [x] Record the 3-minute video: `video/` scripts (D-69), 2:58, built locally in `video/out/` (not committed)
+- [ ] Upload the video to YouTube and put the link in README (team does this)
 - [x] Check spend ($0.00) and leftover resources (none) (D-42)
 - [x] Secrets scan of full git history before the public flip: clean (D-42)
 - [x] Judges get shared demo logins in the README (D-43)
