@@ -24,3 +24,9 @@ export function shownProposals(out, cases, now, busy, draft) {
     (p.action !== 'assign' || ['reported', 'triaged'].includes(c.state))) &&
     (p.action !== 'assign' || !cases.some((c) => c.crew_id === p.crew_id && VAN_BUSY.includes(c.state))))
 }
+
+// "#abc123" in an answer links to a case only when exactly one open case starts with it.
+export function uniqueCase(cases, ref) {
+  const hits = cases.filter((c) => c.case_id.startsWith(ref.replace(/^#/, '')))
+  return hits.length === 1 ? hits[0] : null
+}

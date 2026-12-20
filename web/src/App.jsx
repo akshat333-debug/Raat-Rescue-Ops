@@ -6,8 +6,8 @@ import {
   Thermometer, Truck, UserPlus, Volume2, X,
 } from 'lucide-react'
 import { shelterLabel } from './shelter'
-import { spaceLine } from './hold'
-import { currentSnapshot, confirmed, shownProposals, edited } from './assistant'
+import { spaceLine, trackNote } from './hold'
+import { currentSnapshot, confirmed, shownProposals, edited, uniqueCase } from './assistant'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
@@ -283,6 +283,7 @@ function Track({ id, onDone }) {
   const state = t.state
   const at = TRACK_AT.findIndex((s) => s.includes(state))
   const closed = over
+  const note = trackNote(T, state, t.held)
   const withdraw = () => api(`/track/${id}/withdraw`, { method: 'POST', body: { reason: STR.en.withdrawReasons[why] } })
     .then(() => { setWhy(null); setRetry((n) => n + 1) }, (e) => { setWhy(null); setErr(said(T, e)) })
   return (
@@ -297,15 +298,15 @@ function Track({ id, onDone }) {
         <div>{T.checked} {stamp(checked)}</div>
         {!!stale && refresh}
       </div>}
-      {T.side[state] && <p className="side">{T.side[state]}</p>}
+      {note && <p className="side">{note}</p>}
       {at >= 0 && <ol className="steps">
         {T.steps.map((title, i) => (
           <li key={i} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
             <span className="lamp-dot" aria-hidden="true">{i < at && <Check size={12} strokeWidth={3} />}</span>
             <div>
-              <strong>{title}{i === at && !closed && !T.side[state] && ` · ${T.current}`}</strong>
+              <strong>{title}{i === at && !closed && !note && ` · ${T.current}`}</strong>
               {i <= at && t.times?.[TRACK_AT[i][0]] && <time dateTime={t.times[TRACK_AT[i][0]]}>{stamp(t.times[TRACK_AT[i][0]])}</time>}
-              {i === at && !T.side[state] && <p>{typeof T.stepText[i] === 'function' ? T.stepText[i](t.shelter) : T.stepText[i]}</p>}
+              {i === at && !note && <p>{typeof T.stepText[i] === 'function' ? T.stepText[i](t.shelter, t.held) : T.stepText[i]}</p>}
             </div>
           </li>
         ))}
@@ -926,7 +927,7 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
     if (error || busy || edited(out, q) || !currentSnapshot(out, cases, Date.now())) return
     setSending(true)
     const ok = p.action === 'assign' ? await send({ case_id: p.case_id }, p.crew_id)
-      : await act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of })
+      : await act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of, expected_update: out.versions[p.case_id] })
     setSending(false)
     if (!confirmed(p, ok)) {
       setOut(null)
@@ -937,7 +938,7 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
     setOut(null)
   }
   const proposals = error ? [] : shownProposals(out, cases, now, busy, q)
-  const byShort = (s) => cases.find((c) => c.case_id.startsWith(s.slice(1)))
+  const byShort = (s) => uniqueCase(cases, s)
   return (
     <section className="panel">
       <h2><Bot size={20} /> Ask the assistant</h2>

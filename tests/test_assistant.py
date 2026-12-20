@@ -100,3 +100,38 @@ class AssistantTest(unittest.TestCase):
             out = app.ask("send vans to #abc123 and #def456")
             self.assertEqual([p["case_id"] for p in out["proposals"]], [solo["case_id"]])
             self.assertTrue(all(p["action"] == "assign" and p["crew_id"] for p in out["proposals"]))  # still a proposal to confirm
+
+
+@mock_aws
+class NamedRequestTest(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, DATA_BUCKET="test", USER_POOL_ID="test", AWS_DEFAULT_REGION="ap-southeast-2")
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_named_case_behind_the_queue_still_gets_the_free_van_and_wording_has_a_fallback(self):
+        with patch.object(sys, "path", ["backend", *sys.path]):
+            from functions.coordinator import app
+        mk = lambda cid, p, t: dict(case_id=cid, created_at=t, updated_at=t, state="triaged", priority=p,
+                                    duplicate_of=[], events=[], landmark_match="Staged spot")
+        urgent = mk("111111" + "0" * 26, "urgent", "2026-12-20T04:00:00+00:00")
+        later = mk("5c44db" + "0" * 26, "normal", "2026-12-20T05:00:00+00:00")
+        busy = {**mk("222222" + "0" * 26, "high", "2026-12-20T03:00:00+00:00"), "state": "picked_up", "crew_id": "van-8"}
+        every = [urgent, later, busy]
+        with patch.object(app, "COGNITO") as auth, patch.object(app.S, "list_open", return_value=every), \
+                patch.object(app.S, "find", side_effect=lambda r: [c for c in every if c["case_id"].startswith(r)]), \
+                patch.object(app, "_suggest") as model:
+            auth.get_paginator.return_value.paginate.return_value = [{"Users": [{"Username": "van-7"}, {"Username": "van-8"}]}]
+            for q in ("Get #5c44db a van", "#5c44db ke liye van bhejo", "#5c44db के लिए वैन भेजो"):
+                out = app.ask(q)
+                self.assertEqual([(p["crew_id"], p["case_id"]) for p in out["proposals"]], [("van-7", later["case_id"])], q)
+            out = app.ask("#5c44db needs a van")
+            self.assertEqual(out["proposals"], [])
+            self.assertIn("ask plainly", out["answer"])
+            out = app.ask("If #5c44db is still waiting, send a van")
+            self.assertEqual(out["proposals"], [])
+            self.assertIn("Nothing was sent or changed", out["answer"])
+            out = app.ask("Send a van to #222222")  # already in a van: nothing to assign, and it says so
+            self.assertEqual(out["proposals"], [])
+            self.assertIn("No action available now", out["answer"])
+            model.assert_not_called()

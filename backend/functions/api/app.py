@@ -628,8 +628,10 @@ def handler(event, context):
                 extra = {"blanket_given": bool(body.get("blanket")), "recheck_due": due and due.isoformat(),
                          "recheck_note": "Re-check pending. Control room to verify." if due else
                          f"No re-check: tonight's low {before['min_temp_c']:.1f}°C is not below {rules.RECHECK_BELOW_C}°C"}
-            out = S.transition(cid, to, actor=actor, reason=reason, extra=extra,
-                               expected_update=(before or {}).get("updated_at"))
+            # a confirmed proposal names the case version it was made from: any change since then is a conflict
+            seen = body.get("expected_update")
+            expected = seen if isinstance(seen, str) and seen else (before or {}).get("updated_at")
+            out = S.transition(cid, to, actor=actor, reason=reason, extra=extra, expected_update=expected)
             if hold and not out.get("hold"):
                 beds.finish(S3, BUCKET, cid, hold, delivered=to == "delivered")
             if to == "denied_at_shelter":

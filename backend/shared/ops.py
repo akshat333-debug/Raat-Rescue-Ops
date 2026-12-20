@@ -269,19 +269,44 @@ def case_answer(question, matches, ref, now):
     return "\n".join(lines)
 
 
-# Proposal buttons only for an explicit request. Naming an action ("has a van been assigned?") is not a request,
-# and any negation or hold-off word fails closed: no buttons, the coordinator can still act from the board.
-_HOLD_OFF = re.compile(r"\b(not|no|don'?t|dont|never|stop|avoid|without|nobody|none|wait|hold off|yet)\b|n't\b", re.I)
+# Proposal buttons only for an explicit request. Naming an action ("has a van been assigned?") is not a request.
+# Negation, hold-off, conditional or yes/no-question wording fails closed: no buttons, and the answer says how to
+# ask plainly. Every button still needs the coordinator's Confirm and a matching server receipt.
+_HOLD_OFF = re.compile(
+    r"\b(not|no|don'?t|dont|never|stop|avoid|without|nobody|none|wait|hold off|yet|if|unless|maybe|perhaps|whether|"
+    r"in case|mat|nahi|nahin|na|agar|shayad|ruko)\b|n't\b|मत|नहीं|नही|अगर|शायद|रुको", re.I)
+_QUESTION_START = re.compile(r"^\s*((has|have|had|is|was|were|are|did|does|do|kya)\b|क्या)", re.I)
 _ACT = r"(send|assign|dispatch|cancel|release|merge|mark)"
 _REQUEST = [re.compile(p, re.I) for p in (
-    rf"^\s*(please\s+)?{_ACT}\b",                              # imperative: "Send a van to #2aac78"
+    rf"^\s*(please\s+)?{_ACT}\b",                              # "Send a van to #5c44db"
+    r"^\s*(please\s+)?get\b[^.?!]*\b(a|another|one)\s+(van|crew)\b",  # "Get #5c44db a van"
+    r"^\s*(we\s+)?need a van (for|to|at)\b",                    # "Need a van for #5c44db"
     rf"\b(can|could|would|should) (you|we|i)\s+{_ACT}\b",      # "Can you send vans to ..."
-    r"\b(which|what) (van|crew)s? should\b",                    # "Which van should go to #2aac78?"
+    r"\b(can|could|would) (you|we|i)\s+get\b[^.?!]*\b(a|another|one)\s+(van|crew)\b",
+    r"\b(which|what) (van|crew)s? should\b",                    # "Which van should go to #5c44db?"
     r"\bneeds? attention\b",                                    # board triage: suggests vans for waiting cases
     r"^\s*(please\s+)?suggest\b",
+    r"\b(van|gaadi|gadi)\b[^.?!]*\bbhej(o| ?do|iye|ein|en)\b",  # "#5c44db ke liye van bhejo"
+    r"\bbhej(o| ?do|iye|ein|en)\b[^.?!]*\b(van|gaadi|gadi)\b",
+    r"(वैन|गाड़ी|गाडी)[^.?!।]*(भेजो|भेज दो|भेजिए|भेजें|भेजिये)",          # "#5c44db के लिए वैन भेजो"
 )]
+_MENTION = re.compile(r"\b(send|sent|assign|dispatch|cancel|release|merge|mark|vans?|crew|get|bhej\w*|gaadi|gadi)\b|भेज|वैन|गाड़ी", re.I)
 
 
 def wants_action(question):
     """True only when the question plainly asks for an action to confirm."""
-    return not _HOLD_OFF.search(question) and any(p.search(question) for p in _REQUEST)
+    if _HOLD_OFF.search(question) or _QUESTION_START.search(question):
+        return False
+    return any(p.search(question) for p in _REQUEST)
+
+
+def action_note(question, offered):
+    """One line telling the coordinator why there are no buttons, so unsupported wording is never a silent dead end."""
+    if offered or not _MENTION.search(question):
+        return None
+    if _HOLD_OFF.search(question):
+        return "No action offered for negated or conditional wording. Nothing was sent or changed."
+    if not wants_action(question):
+        return ('No action offered for this wording. To get one to confirm, ask plainly, e.g. "Send a van to #id", '
+                "or use Send a van on Cases.")
+    return "No action available now: the case may not be waiting, may be unclear, or no van is free. Check Cases."

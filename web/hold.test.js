@@ -30,3 +30,21 @@ test('arrival is only reported for a delivered case', () => {
   assert.match(spaceLine({ state: 'delivered', destination: dest }, now).text, /Arrival confirmed/)
   assert.notEqual(spaceLine({ state: 'picked_up', destination: dest, hold: { count: 1, until: now / 1000 + 60 } }, now).stage, 'arrived')
 })
+
+test('reporter tracker never says "heading to" a shelter where no space is held', async () => {
+  const { STR } = await import('./src/i18n.js')
+  const { trackNote } = await import('./src/hold.js')
+  for (const T of [STR.en, STR.hi]) {
+    // after a refusal, before the new hold: a note replaces the journey line
+    assert.equal(trackNote(T, 'rerouted', false), T.side.reroutedNoHold)
+    assert.equal(trackNote(T, 'rerouted', true), undefined)
+    assert.equal(trackNote(T, 'picked_up', false), undefined)
+  }
+  const step = STR.en.stepText[3]
+  assert.doesNotMatch(step('DUSIB 741', false), /Heading|Going to/)
+  assert.match(step('DUSIB 741', false), /has not held space at DUSIB 741/)
+  assert.match(step('DUSIB 741', true), /Going to DUSIB 741\. Space is held in the app; the shelter confirms on arrival/)
+  assert.match(step('DUSIB 741', undefined), /has not held space/)  // an older server without `held` reads as no hold
+  assert.match(STR.en.side.reroutedNoHold, /not held space there yet/)
+  assert.match(STR.hi.stepText[3]('DUSIB 741', false), /जगह नहीं रोकी/)
+})

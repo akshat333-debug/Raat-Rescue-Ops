@@ -8,3 +8,8 @@ export function spaceLine(c, now = Date.now()) {
   }
   return { stage: 'suggested', text: 'App suggestion · no space held · not accepted by the shelter' }
 }
+
+// Reporter tracker: after a refusal the next shelter is only the app's suggestion until the crew holds space.
+export function trackNote(T, state, held) {
+  return state === 'rerouted' && !held ? T.side.reroutedNoHold : T.side[state]
+}

@@ -98,7 +98,12 @@ def ask(question):
     if cases is None or monotonic() - started > 10:
         raise TimeoutError("Board unavailable")
     versions = {c["case_id"]: c["updated_at"] for c in cases}
-    pairs = ops.van_pairs(cases, vans)
+    refs = list(dict.fromkeys(re.findall(r"#([0-9a-f]{6,32})\b", question.lower())))[:3]
+    found = {r: S.find(r) for r in refs}
+    named = {f[0]["case_id"] for f in found.values() if len(f) == 1}  # a ref that names exactly one case
+    # a request about named cases pairs free vans with those cases first, so a case behind the queue still gets one
+    pool = [c for c in cases if c["case_id"] in named or c["state"] in store.VAN_HOLDS] if refs else cases
+    pairs = ops.van_pairs(pool, vans)
     if prior == versions:
         for p in ops.valid_proposals(proposed, cases, vans):
             if p["action"] != "assign":
@@ -106,14 +111,13 @@ def ask(question):
                 pairs.append(p)
     if not wanted:
         pairs = []  # a question that only asks for information gets no buttons
-    refs = list(dict.fromkeys(re.findall(r"#([0-9a-f]{6,32})\b", question.lower())))[:3]
     if refs:  # named cases: answer from their own records; act only on a ref that names exactly one case
-        found = {r: S.find(r) for r in refs}
         answer = "\n\n".join(ops.case_answer(question, found[r], r, now) for r in refs)
-        named = {f[0]["case_id"] for f in found.values() if len(f) == 1}
         pairs = [p for p in pairs if p["case_id"] in named]
     else:
         answer = ops.board_answer(question, cases, vans, now)
+    note = ops.action_note(question, bool(pairs))
+    answer = answer + "\n" + note if note else answer
     return {"answer": answer, "proposals": pairs, "as_of": now.isoformat(), "versions": versions}
 
 

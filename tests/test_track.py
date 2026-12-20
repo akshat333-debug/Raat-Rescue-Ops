@@ -32,7 +32,17 @@ class TrackTest(unittest.TestCase):
         body = json.loads(r["body"])
         self.assertEqual(body["state"], "triaged")
         self.assertEqual(body["shelter"], "Raza Bazar")
-        self.assertEqual(set(body), {"state", "shelter", "updated_at", "times"})  # no text, place, photo or crew
+        self.assertEqual(set(body), {"state", "shelter", "updated_at", "times", "held"})  # no text, place, photo or crew
+        self.assertIs(body["held"], False)
+
+    def test_held_is_true_only_while_an_app_hold_is_active(self):
+        import time
+        S = self.app.S
+        cid = S.create_case({"lat": 28.6, "lon": 77.2}, actor="public:x")["case_id"]
+        S.enrich(cid, {"destination": {"shelter_id": "741", "name": "Test"}, "hold": {"until": int(time.time()) + 600, "count": 1}}, actor="rules")
+        self.assertIs(json.loads(self.track(cid)["body"])["held"], True)
+        S.enrich(cid, {"hold": {"until": int(time.time()) - 1, "count": 1}}, actor="rules")
+        self.assertIs(json.loads(self.track(cid)["body"])["held"], False)
 
     def test_public_times_exclude_private_notes_and_reset_on_release(self):
         S = self.app.S

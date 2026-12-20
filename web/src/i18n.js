@@ -26,9 +26,11 @@ const en = {
   checking: 'Checking where your report is…', safe: 'Safe tonight', closed: 'Report closed', onIt: 'Help is on it',
   steps: ['Report received', 'Van assigned', 'Van on the way', 'Picked up', 'Safe in a shelter'],
   stepText: ['Van teams can see it now. Waiting for a van.', 'A van has taken it.', 'A van is on the way.',
-    (s) => `Heading to ${s || 'a shelter'}.`, (s) => `Safe inside ${s || 'a shelter'} tonight. Thank you for reporting.`],
+    (s, held) => held ? `Going to ${s || 'a shelter'}. Space is held in the app; the shelter confirms on arrival.`
+      : `Picked up. The crew has not held space at ${s || 'a shelter'} yet.`, (s) => `Safe inside ${s || 'a shelter'} tonight. Thank you for reporting.`],
   side: {
     denied_at_shelter: 'The shelter could not accept them. The control room needs to review the case.',
+    reroutedNoHold: 'The first shelter could not take them. The app has suggested another; the crew has not held space there yet.',
     refused: 'The person chose not to come.',
     recheck_scheduled: 'The person chose not to come. The case will return to the queue two hours after the refusal.',
     duplicate: 'Someone else reported the same people. That report is being handled.',
@@ -79,9 +81,11 @@ const hi = {
   checking: 'आपकी रिपोर्ट की स्थिति देख रहे हैं…', safe: 'आज रात सुरक्षित', closed: 'रिपोर्ट बंद', onIt: 'मदद पहुँच रही है',
   steps: ['रिपोर्ट मिली', 'वैन तय हुई', 'वैन रास्ते में है', 'वैन में बैठा लिया', 'शेल्टर में सुरक्षित'],
   stepText: ['वैन टीमें इसे देख रही हैं। वैन का इंतज़ार है।', 'एक वैन ने इसे ले लिया है।', 'वैन रास्ते में है।',
-    (s) => `${s || 'शेल्टर'} ले जा रहे हैं।`, (s) => `आज रात ${s || 'शेल्टर'} में सुरक्षित। रिपोर्ट करने के लिए धन्यवाद।`],
+    (s, held) => held ? `${s || 'शेल्टर'} ले जा रहे हैं। ऐप में जगह रोकी गई है; पहुँचने पर शेल्टर तय करेगा।`
+      : `वैन में बैठा लिया। क्रू ने अभी ${s || 'शेल्टर'} में जगह नहीं रोकी है।`, (s) => `आज रात ${s || 'शेल्टर'} में सुरक्षित। रिपोर्ट करने के लिए धन्यवाद।`],
   side: {
     denied_at_shelter: 'शेल्टर ने मना किया। कंट्रोल रूम को मामला देखना है।',
+    reroutedNoHold: 'पहले शेल्टर ने मना किया। ऐप ने दूसरा शेल्टर सुझाया है; क्रू ने वहाँ अभी जगह नहीं रोकी है।',
     refused: 'व्यक्ति आने को तैयार नहीं थे।',
     recheck_scheduled: 'व्यक्ति आने को तैयार नहीं थे। मना करने के 2 घंटे बाद रिपोर्ट फिर से कतार में आएगी।',
     duplicate: 'किसी और ने इन्हीं लोगों की रिपोर्ट की है। उस पर काम हो रहा है।',

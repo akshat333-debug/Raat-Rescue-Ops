@@ -247,8 +247,10 @@ class CaseStore:
                 times = {"reported": case["created_at"]}
             if state in ALLOWED_FROM or state == "claimed":
                 times[state] = event["at"]
+        # held: the crew holds space there in this app (not a shelter acceptance); the tracker words follow it
+        held = (case.get("hold") or {}).get("until", 0) > datetime.now(timezone.utc).timestamp()
         return {"state": case["state"], "updated_at": case["updated_at"], "times": times,
-                "shelter": shelter_label(case.get("destination"))}
+                "shelter": shelter_label(case.get("destination")), "held": held}
 
     def get_case(self, case_id):
         case, _ = self._read(case_id)

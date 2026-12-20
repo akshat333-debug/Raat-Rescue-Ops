@@ -42,3 +42,10 @@ test('actions belong to the question that was asked, not to an edited draft', as
   assert.ok(edited(out, 'Any duplicates?'))
   assert.ok(!edited(null, 'x'))
 })
+test('an answer links a short id only when it names exactly one case', async () => {
+  const { uniqueCase } = await import('./src/assistant.js')
+  const cases = [{ case_id: 'abc123aa' }, { case_id: 'abc123bb' }, { case_id: 'def456' }]
+  assert.equal(uniqueCase(cases, '#abc123'), null)
+  assert.equal(uniqueCase(cases, '#def456').case_id, 'def456')
+  assert.equal(uniqueCase(cases, '#ffffff'), null)
+})
