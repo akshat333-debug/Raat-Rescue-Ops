@@ -49,3 +49,11 @@ test('an answer links a short id only when it names exactly one case', async () 
   assert.equal(uniqueCase(cases, '#def456').case_id, 'def456')
   assert.equal(uniqueCase(cases, '#ffffff'), null)
 })
+test('a confirm in flight is not reported as a stale board', async () => {
+  const { answerStatus } = await import('./src/assistant.js')
+  const out = { answer: 'x' }
+  assert.equal(answerStatus(out, false, true), 'sending')  // own send changed the board
+  assert.equal(answerStatus(out, false, false), 'stale')
+  assert.equal(answerStatus(out, true, false), null)
+  assert.equal(answerStatus(null, false, false), null)
+})

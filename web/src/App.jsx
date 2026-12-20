@@ -8,7 +8,7 @@ import {
 import { shelterLabel } from './shelter'
 import { spaceLine, trackNote } from './hold'
 import { lockCase, moveBody } from './pending'
-import { currentSnapshot, confirmed, shownProposals, edited, uniqueCase } from './assistant'
+import { answerStatus, currentSnapshot, confirmed, shownProposals, edited, uniqueCase } from './assistant'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
@@ -955,7 +955,8 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
         {ASK_EXAMPLES.map((x) => <button type="button" key={x} className="chip" disabled={sending || busy} onClick={() => { setQ(x); ask(null, x) }}>{x}</button>)}
       </div>
       {busy && <p className="muted small thinking">Reading the open cases…</p>}
-      {out && !fresh && <p role="alert">Board changed or stale. Ask again for a fresh snapshot.</p>}
+      {answerStatus(out, fresh, sending) === 'sending' && <p className="muted small saving" role="status"><Loader2 size={14} className="spin" /> Saving…</p>}
+      {answerStatus(out, fresh, sending) === 'stale' && <p role="alert">Board changed or stale. Ask again for a fresh snapshot.</p>}
       {fresh && <time dateTime={out.as_of}>Snapshot · {new Date(out.as_of).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</time>}
       {fresh && !busy && (
         <motion.p className="answer" style={{ whiteSpace: 'pre-line' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>

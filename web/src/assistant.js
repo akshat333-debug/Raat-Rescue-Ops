@@ -30,3 +30,10 @@ export function uniqueCase(cases, ref) {
   const hits = cases.filter((c) => c.case_id.startsWith(ref.replace(/^#/, '')))
   return hits.length === 1 ? hits[0] : null
 }
+
+// While a confirm is saving, the board reload it triggers changes the case version, so the old answer
+// stops matching: that is the send in flight, not someone else's change.
+export function answerStatus(out, fresh, sending) {
+  if (!out || fresh) return null
+  return sending ? 'sending' : 'stale'
+}

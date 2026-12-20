@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 20, staff action lock and versioned moves (D-80).
+**Last updated:** Dec 20, no stale flash after an assistant confirm (D-81); demo video v5 made locally.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Left (Akshat):** submit before Dec 20 midnight IST. Repo is public, video is up.
 
@@ -83,7 +83,8 @@
 - [x] UI redesign (night theme, progress rail, chips, spotter confirmation), repo cleanup, MIT LICENSE, README rewrite (D-41)
 - [x] Record the 3-minute video: `video/` scripts (D-69), 2:58, built locally in `video/out/` (not committed)
 - [x] Video on YouTube (unlisted): https://youtu.be/8S9RHk5p8I8, linked in README
-- [ ] Video v2 (later; reviewed Dec 20). v1 footage predates app holds, so these shots no longer match the app:
+- [x] Video v5 (Dec 20, local only, not uploaded): 2:21, fresh staged case #f88165 on the live app, full hold, refusal, unheld suggestion, re-hold, arrival and Safe tonight; one Sarvam run. Output in git-ignored `video/out/v5/`. Upload is the team's call.
+- [x] Video v2 notes (superseded by v5). v1 footage predates app holds, so these shots no longer match the app:
   - 04-van: ticket says "Going to …" with no hold. Re-record with **Confirm & hold for 1 h** and the "held in this app until … · not a shelter acceptance" line. Narration can add: "He holds space there for an hour; the shelter still decides."
   - 05-shelter: caption "Automatic re-route, no phone calls" and narration "moves to the backup shelter by itself" overstate it. Now: the app suggests the next shelter, no space held, and the crew holds space again before the desk can confirm arrival. Suggested line: "Her shelter is full. One tap says so. The app suggests the next shelter, and Suresh holds space there." Re-record: refusal, suggestion banner, re-hold, then Confirm arrival.
   - 06-tracker: fine ("Safe inside"); optionally show the in-between line "the crew has not held space there yet".
