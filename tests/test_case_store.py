@@ -19,6 +19,14 @@ class CaseStoreTest(unittest.TestCase):
     def report(self):
         return self.s.create_case({"lat": 28.5672, "lon": 77.2100, "text": "AIIMS gate 2, budhe baba"}, actor="spotter-1")
 
+    def test_find_by_short_id_reads_open_and_closed_cases_with_history(self):
+        a, b = self.report(), self.report()
+        self.s.transition(b["case_id"], "cancelled", actor="coordinator-1", reason="test case")
+        self.assertEqual([c["case_id"] for c in self.s.find(a["case_id"][:6])], [a["case_id"]])
+        gone = self.s.find(b["case_id"][:8])
+        self.assertEqual((gone[0]["state"], gone[0]["events"][-1]["reason"]), ("cancelled", "test case"))
+        self.assertEqual(self.s.find("ffffffffffff"), [])
+
     def test_new_case_is_reported_and_readable(self):
         c = self.report()
         got = self.s.get_case(c["case_id"])

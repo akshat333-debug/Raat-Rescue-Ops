@@ -28,7 +28,7 @@ Every case here is **staged by the team** and the app footer says so (D-19). Use
 1. Spotter: new text report, e.g. "ISBT Kashmere Gate bus stand, ek aadmi nashe mein, thand mein pada hai".
 2. Crew: **Take this case** (destination should be a recovery or General shelter), **On the way**, **Picked up**.
 3. Caretaker: **Can't take**, reason **full**, **Save**.
-   - Expect: "Shelter said no: sent to the next one", the declined DUSIB number and refusal reason, a **new destination** with a different DUSIB number (even when the names match) and a new backup. Crew screen updates within 5 s.
+   - Expect: "Shelter said no. The app suggests the next suitable shelter; the crew must hold space there.", the declined DUSIB number and refusal reason, and a **suggested** next shelter with a different DUSIB number (even when the names match), marked "App suggestion · no space held · not accepted by the shelter" until the crew holds space. A hold is the app's own 1-hour reservation of the reported count, not the shelter accepting the person. Crew screen updates within 5 s.
 4. Caretaker: **Confirm arrival** at the new shelter.
 
 ## Scene C: refusal, then re-check

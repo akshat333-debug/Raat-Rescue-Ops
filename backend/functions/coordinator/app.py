@@ -85,6 +85,9 @@ def _suggest(question):
     return proposed, {c["case_id"]: c["updated_at"] for c in cases}
 
 
+ACTION_QUESTION = re.compile(r"\b(vans?|send|assign|dispatch|crew|attention|cancel|release|merge|mark)\b", re.I)
+
+
 def ask(question):
     proposed, prior = [], {}
     if re.search(r"\b(cancel|release|merge|mark)\b", question, re.I):
@@ -103,8 +106,17 @@ def ask(question):
             if p["action"] != "assign":
                 p["reason"] = "Suggested for manual review. Check the case before confirming."
                 pairs.append(p)
-    return {"answer": ops.board_answer(question, cases, vans, now), "proposals": pairs,
-            "as_of": now.isoformat(), "versions": versions}
+    if not ACTION_QUESTION.search(question):
+        pairs = []  # a question that only asks for information gets no buttons
+    refs = list(dict.fromkeys(re.findall(r"#([0-9a-f]{6,32})\b", question.lower())))[:3]
+    if refs:  # named cases: answer from their own records; act only on a ref that names exactly one case
+        found = {r: S.find(r) for r in refs}
+        answer = "\n\n".join(ops.case_answer(question, found[r], r, now) for r in refs)
+        named = {f[0]["case_id"] for f in found.values() if len(f) == 1}
+        pairs = [p for p in pairs if p["case_id"] in named]
+    else:
+        answer = ops.board_answer(question, cases, vans, now)
+    return {"answer": answer, "proposals": pairs, "as_of": now.isoformat(), "versions": versions}
 
 
 def morning_report(now=None):

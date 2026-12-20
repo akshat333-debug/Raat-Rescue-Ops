@@ -121,7 +121,7 @@ Use separate tabs for the reporter, coordinator and van so each keeps its own se
 
 1. Open the [live app](https://main.dfj1qn8mebo0c.amplifyapp.com). On **Report**, describe someone (Hindi or English), pick a Delhi landmark, send. A tracker opens.
 2. Sign in on **Control room** as `coordinator-1` and send a van to your case. Watch the tracker change.
-3. Sign in on **Van** as that van. Verify the party size and eligibility, then choose **Confirm & hold for 1 h**. Mark **On the way** and **Picked up**.
+3. Sign in on **Van** as that van. Verify the party size and eligibility, then choose **Confirm & hold for 1 h** (a 1-hour hold inside this app on the reported count, not an acceptance by the shelter). Mark **On the way** and **Picked up**.
 4. On **Shelter**, select the destination. Choose **Can't take** to try a refusal. On **Van**, confirm space at the new shelter. Switch to that site and **Confirm arrival**. Watch the original tracker update.
 
 | Screen | Username | Password |

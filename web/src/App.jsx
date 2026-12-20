@@ -6,7 +6,8 @@ import {
   Thermometer, Truck, UserPlus, Volume2, X,
 } from 'lucide-react'
 import { shelterLabel } from './shelter'
-import { currentSnapshot, confirmed } from './assistant'
+import { spaceLine } from './hold'
+import { currentSnapshot, confirmed, shownProposals } from './assistant'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
@@ -40,12 +41,12 @@ const SIDE_NOTE = {
   refused: 'Refused to come',
   recheck_scheduled: 'Refused on a cold night: back in the queue 2 h after',
   denied_at_shelter: 'Shelter declined. Retry the search or contact the control room.',
-  rerouted: 'Shelter said no: sent to the next one',
+  rerouted: 'Shelter said no. The app suggests the next suitable shelter; the crew must hold space there.',
 }
 
 const STATE_LABEL = { triaged: 'triaged', claimed: 'van assigned', en_route: 'van on the way', picked_up: 'picked up',
   refused: 'refused to come', recheck_scheduled: 're-check set', denied_at_shelter: 'shelter said no',
-  rerouted: 'sent to the next shelter' }
+  rerouted: 'new shelter suggested' }
 
 const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const rise = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, scale: .97 } }
@@ -782,7 +783,7 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
       {c.destination && !['refused', 'recheck_scheduled'].includes(c.state) && (
         <div className="ticket">
           <div>
-            <small>{hasHold(c) ? `${c.hold.count} held until ${new Date(c.hold.until * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute:'2-digit' })} IST` : 'Suggested · no active hold'}</small>
+            <small>{spaceLine(c).text}</small>
             <strong>{shelterLabel(c.destination)}</strong>
             <span className="muted small">{c.destination.purpose} · {c.destination.spare_beds ?? 'unknown'} spare at search
               {c.destination.night_date && ` (count of ${c.destination.night_date})`}</span>
@@ -935,9 +936,7 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
     setNotice(p.action === 'assign' ? `${p.crew_id} assigned to ${short(p.case_id)}.` : 'Updated. Check the board for current status.')
     setOut(null)
   }
-  const proposals = fresh && out.proposals.filter((p) => cases.some((c) => c.case_id === p.case_id &&
-    (p.action !== 'assign' || ['reported', 'triaged'].includes(c.state))) &&
-    (p.action !== 'assign' || !cases.some((c) => c.crew_id === p.crew_id && VAN_BUSY.includes(c.state)))) || []
+  const proposals = error ? [] : shownProposals(out, cases, now, busy)
   const byShort = (s) => cases.find((c) => c.case_id.startsWith(s.slice(1)))
   return (
     <section className="panel">
@@ -963,16 +962,14 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
       )}
       {notice && <p role="status">{notice}</p>}
       {proposals.length > 0 && <h3 className="side">Pending confirmation</h3>}
-      <AnimatePresence>
-        {proposals.map((p) => (
-          <motion.div key={p.case_id + p.action} className="proposal" {...rise}>
+      {proposals.map((p) => (
+          <motion.div key={p.case_id + p.action} className="proposal" initial={rise.initial} animate={rise.animate}>
             <p><strong>{p.action}</strong> {short(p.case_id)}{p.of && `, same as ${short(p.of)}`}{p.crew_id && ` to ${p.crew_id}`}: {p.reason}</p>
-            <button className="primary" type="button" disabled={sending} onClick={() => confirm(p)}>
+            <button className="primary" type="button" disabled={sending || busy} onClick={() => confirm(p)}>
               <Check size={16} /> {p.action === 'assign' ? `Send ${p.crew_id}` : `Confirm ${p.action}`}
             </button>
           </motion.div>
         ))}
-      </AnimatePresence>
     </section>
   )
 }
@@ -1213,6 +1210,7 @@ function BedCheck({ c, reload }) {
         {matches && <button disabled={busy} className="primary" value="confirm">Confirm &amp; hold for 1 h</button>}
         <button disabled={busy} value="search">Find shelter</button>
       </div>
+      <p className="muted small">The hold reserves the reported space inside this app for 1 h. The shelter still decides at arrival.</p>
       {error && <p role="alert" className="side">{error}</p>}
     </form>
   )

@@ -208,6 +208,16 @@ class CaseStore:
         with ThreadPoolExecutor(16) as pool:
             return [case for case, _ in pool.map(lambda i: self._read(i, (prefix,)), ids) if case]
 
+    def find(self, ref, limit=5):
+        """Cases (open or closed, with their event log) whose id starts with `ref`; for read-only answers."""
+        keys = [obj["Key"] for prefix in (PREFIX, ARCHIVE)
+                for obj in self.s3.list_objects_v2(Bucket=self.bucket, Prefix=f"{prefix}{ref}", MaxKeys=limit).get("Contents", [])]
+        found = {}
+        for key in keys[:limit]:
+            case = json.loads(self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read())
+            found.setdefault(case["case_id"], case)  # a crash mid-archive can leave both copies: the open one wins
+        return list(found.values())
+
     def list_open(self):
         # shortcut: one GET per open case (closed ones are archived); fine for a few hundred open at once
         return [self._public(c) for c in self._read_all(PREFIX) if c["state"] not in CLOSED]

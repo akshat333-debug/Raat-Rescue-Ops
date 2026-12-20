@@ -18,3 +18,14 @@ test('expired, missing, changed and closed snapshots cannot authorize actions', 
   assert.ok(!currentSnapshot(snapshot, [], t))
   assert.ok(!currentSnapshot(snapshot, [{ case_id: 'a', updated_at: 'v2' }], t))
 })
+test('no proposal buttons while a new answer is pending, or for a stale one', async () => {
+  const { shownProposals } = await import('./src/assistant.js')
+  const t = Date.now()
+  const out = { as_of: new Date(t).toISOString(), versions: { a: 'v1' },
+    proposals: [{ action: 'assign', case_id: 'a', crew_id: 'van-7' }] }
+  const cases = [{ case_id: 'a', updated_at: 'v1', state: 'triaged' }]
+  assert.equal(shownProposals(out, cases, t, false).length, 1)
+  assert.deepEqual(shownProposals(out, cases, t, true), [])
+  assert.deepEqual(shownProposals(out, cases, t + 21000, false), [])
+  assert.deepEqual(shownProposals(null, cases, t, false), [])
+})

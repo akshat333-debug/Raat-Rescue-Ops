@@ -5,10 +5,12 @@ from collections import Counter
 from datetime import datetime
 from statistics import median
 
+from datetime import timedelta, timezone
+
 try:
-    from . import store
+    from . import rules, store
 except ImportError:  # Lambda imports shared.* as top-level
-    from shared import store
+    from shared import rules, store
 
 ACTIONS = {"release": "triaged", "cancel": "cancelled", "duplicate": "duplicate"}  # proposal -> target state
 
@@ -173,3 +175,95 @@ def report_recipients(raw):
         if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", a) and a not in out:
             out.append(a)
     return out
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+STATE_WORDS = {"reported": "reported, intake running", "triaged": "waiting for a van", "claimed": "a van has taken it",
+               "en_route": "van on the way", "picked_up": "person in the van", "rerouted": "shelter said no; the app suggests another shelter (not accepted by it)",
+               "refused": "person declined to come", "recheck_scheduled": "declined; re-check scheduled",
+               "denied_at_shelter": "shelter said no; no new shelter yet", "delivered": "delivered",
+               "duplicate": "duplicate", "cancelled": "cancelled"}
+
+
+def _ist(ts):
+    return datetime.fromisoformat(ts).astimezone(IST).strftime("%H:%M")
+
+
+def _priority_why(c):
+    flags = set(c.get("flags") or [])
+    if flags & rules.MEDICAL:
+        return f"flag {', '.join(sorted(flags & rules.MEDICAL))} (medical rule: urgent, call 112)"
+    if flags & rules.VULNERABLE:
+        return f"flag {', '.join(sorted(flags & rules.VULNERABLE))} (vulnerable rule: high)"
+    t = c.get("min_temp_c")
+    if t is not None and t < rules.BITTER_COLD_C:
+        return f"tonight's low {t:.1f}°C is below {rules.BITTER_COLD_C}°C"
+    return "no medical or vulnerable flag" if c.get("priority") else "not rated yet"
+
+
+def case_answer(question, matches, ref, now):
+    """Answer a question about one case from its stored record only (open or closed). Read-only: proposes nothing."""
+    if not matches:
+        return f"No case starting #{ref} in open or closed records."
+    if len(matches) > 1:
+        return f"#{ref} matches {len(matches)} cases: " + ", ".join("#" + c["case_id"][:8] for c in matches) + ". Use more of the id."
+    c, q = matches[0], question.lower()
+    asked = {k for k, words in {"status": ("status", "state", "why", "where is", "now", "cancel", "closed", "deliver"),
+                                "location": ("location", "where", "landmark", "place"),
+                                "situation": ("situation", "condition", "who", "detail", "describe", "what happened")}.items()
+             if any(w in q for w in words)} or {"status", "location", "situation"}
+    ago = int((now - datetime.fromisoformat(c["updated_at"])).total_seconds() // 60)
+    lines = [f"#{c['case_id'][:6]} · as of {now.astimezone(IST).strftime('%H:%M')} IST · last change {ago} min ago."]
+    closed = c["state"] in store.CLOSED
+    for word in ("cancelled", "delivered", "duplicate"):
+        if word[:6] in q and c["state"] != word:
+            lines.append(f"Not {word}: its recorded state is {c['state'].replace('_', ' ')}.")
+    if "status" in asked:
+        if closed:
+            end = next((e for e in reversed(c.get("events", [])) if e.get("to") == c["state"]), None)
+            when = f" at {_ist(end['at'])} IST by {end['actor']}" if end else ""
+            why = f" ({end['reason']})" if end and end.get("reason") else ""
+            lines.append(f"Status: closed: {c['state']}{when}{why}.")
+        else:
+            crew = f", with {c['crew_id']}" if c.get("crew_id") and c["state"] in store.VAN_HOLDS else ""
+            lines.append(f"Status: {STATE_WORDS.get(c['state'], c['state'])}{crew}.")
+        if c.get("priority"):
+            lines.append(f"Priority: {c['priority']}, because {_priority_why(c)}.")
+        if c.get("destination"):
+            lines.append(f"Shelter: {store.shelter_label(c['destination'])}.")
+        hold = c.get("hold") or {}
+        if not closed and c.get("destination"):
+            if hold.get("until", 0) > now.timestamp():
+                lines.append(f"Space: app hold for {hold.get('count', 1)} until "
+                             f"{datetime.fromtimestamp(hold['until'], IST).strftime('%H:%M')} IST (prototype hold, not a shelter acceptance).")
+            else:
+                lines.append("Space: no active app hold; the crew must confirm before arrival.")
+        for d in c.get("denied_shelters") or []:
+            lines.append(f"Said no: {store.shelter_label(d)}" + (f" ({d['reason']})" if d.get("reason") else "") + ".")
+        if c.get("recheck_note"):
+            lines.append(c["recheck_note"] + ".")
+    if "location" in asked:
+        place = c.get("landmark_match") or c.get("landmark")
+        if place or c.get("lat") is not None:
+            where = place or f"{c['lat']:.4f}, {c['lon']:.4f}"
+            lines.append(f"Location: {where} (from {c.get('location_source') or 'unknown source'}).")
+        else:
+            lines.append("Location: not recorded.")
+    if "situation" in asked:
+        if c.get("intake_pending") or c["state"] == "reported":
+            lines.append("Details: intake not finished; fields below may be incomplete.")
+        if c.get("enrich_error"):
+            lines.append(f"Intake problem: {c['enrich_error']}.")
+        who = [f"{c['count']} {'person' if c['count'] == 1 else 'people'}" if c.get("count") else None,
+               c.get("gender"), c.get("age_group")]
+        who = ", ".join(w for w in who if w)
+        lines.append(f"Who: {who or 'not recorded'}. Flags: {', '.join(c.get('flags') or []) or 'none recorded'}.")
+        lines.append(f"Report: \"{(c.get('text') or '').strip()[:160]}\"" if c.get("text") else "Report text: none.")
+        if c.get("transcript"):
+            lines.append(f"Voice note: \"{c['transcript'][:160]}\"")
+        for n in (c.get("notes") or [])[-2:]:
+            lines.append(f"Reporter update: \"{str(n.get('text', ''))[:120]}\"")
+    if c.get("duplicate_of"):
+        lines.append("Possible duplicate of " + ", ".join("#" + d[:6] for d in c["duplicate_of"]) +
+                     " (code flag: an earlier report within 150 m and 2 h; not merged unless the coordinator does).")
+    return "\n".join(lines)
