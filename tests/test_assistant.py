@@ -65,11 +65,22 @@ class AssistantTest(unittest.TestCase):
         c = dict(case_id="2aac78" + "0" * 26, created_at="2026-12-20T04:00:00+00:00", updated_at="2026-12-20T04:01:00+00:00",
                  state="triaged", priority="urgent", duplicate_of=[], events=[])
         with patch.object(app, "COGNITO") as auth, patch.object(app.S, "list_open", return_value=[c]), \
-                patch.object(app.S, "find", return_value=[]), patch.object(app, "_suggest"):
+                patch.object(app.S, "find", return_value=[]), patch.object(app, "_suggest") as model:
             auth.get_paginator.return_value.paginate.return_value = [{"Users": [{"Username": "van-7"}]}]
             self.assertEqual(app.ask("Any duplicates?")["proposals"], [])
+            app.ask("Do not cancel #2aac78")
+            model.assert_not_called()  # a negated request never reaches Bedrock
             self.assertEqual(app.ask("Is #4e7b92 closed?")["proposals"], [])  # archived elsewhere: no #2aac78 assignment
             self.assertTrue(app.ask("Which cases need attention right now?")["proposals"])
+            # reviewer's exact live examples: correct status, never a button
+            for q in ("Has a van been assigned to #2aac78?", "Do not send a van to #2aac78."):
+                app.S.find.return_value = [c]
+                out = app.ask(q)
+                self.assertIn("waiting for a van", out["answer"], q)
+                self.assertEqual(out["proposals"], [], q)
+            self.assertEqual({p["case_id"] for p in app.ask("Send a van to #2aac78")["proposals"]}, {c["case_id"]})
+            app.S.find.return_value = []
+            self.assertEqual(app.ask("Send a van to #abcdef")["proposals"], [])  # unknown id: find() finds nothing
 
     def test_ambiguous_short_id_never_gets_proposals_even_beside_a_unique_one(self):
         with patch.dict(os.environ, DATA_BUCKET="test", USER_POOL_ID="test", AWS_DEFAULT_REGION="ap-southeast-2"), patch.object(sys, "path", ["backend", *sys.path]):

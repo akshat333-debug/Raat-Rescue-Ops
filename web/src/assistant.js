@@ -13,9 +13,13 @@ export function confirmed(p, result) {
 
 const VAN_BUSY = ['claimed', 'en_route', 'picked_up', 'rerouted', 'denied_at_shelter']
 
-// Proposal buttons may show only for a settled, fresh answer: none while a new question is pending.
-export function shownProposals(out, cases, now, busy) {
-  if (busy || !out || !currentSnapshot(out, cases, now)) return []
+// The draft in the box no longer is the question that was answered: its actions must not show.
+export const edited = (out, draft) => !!out && draft !== undefined && draft.trim() !== (out.asked ?? '').trim()
+
+// Proposal buttons may show only for a settled, fresh answer to the question still in the box:
+// none while a new question is pending, none once the draft is edited.
+export function shownProposals(out, cases, now, busy, draft) {
+  if (busy || !out || edited(out, draft) || !currentSnapshot(out, cases, now)) return []
   return (out.proposals || []).filter((p) => cases.some((c) => c.case_id === p.case_id &&
     (p.action !== 'assign' || ['reported', 'triaged'].includes(c.state))) &&
     (p.action !== 'assign' || !cases.some((c) => c.crew_id === p.crew_id && VAN_BUSY.includes(c.state))))

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { shelterLabel } from './shelter'
 import { spaceLine } from './hold'
-import { currentSnapshot, confirmed, shownProposals } from './assistant'
+import { currentSnapshot, confirmed, shownProposals, edited } from './assistant'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
 import { photoTags, stripped } from './photo'
@@ -41,7 +41,7 @@ const SIDE_NOTE = {
   refused: 'Refused to come',
   recheck_scheduled: 'Refused on a cold night: back in the queue 2 h after',
   denied_at_shelter: 'Shelter declined. Retry the search or contact the control room.',
-  rerouted: 'Shelter said no. The app suggests the next suitable shelter; the crew must hold space there.',
+  rerouted: 'Shelter said no. The next shelter below is the app\'s pick; its ticket says whether space is held.',
 }
 
 const STATE_LABEL = { triaged: 'triaged', claimed: 'van assigned', en_route: 'van on the way', picked_up: 'picked up',
@@ -914,7 +914,7 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
       const response = await api('/agent', { method: 'POST', body: { question } })
       await reload()
       setNow(Date.now())
-      setOut(response)
+      setOut({ ...response, asked: question })
     } catch {
       setNotice('Fresh board unavailable. Check Cases and retry.')
     }
@@ -923,7 +923,7 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
   // a send runs the same claim-then-find-shelter as the board's Send a van; a proposal leaves the list only if it worked
   const fresh = out && !error && currentSnapshot(out, cases, now)
   async function confirm(p) {
-    if (error || !currentSnapshot(out, cases, Date.now())) return
+    if (error || busy || edited(out, q) || !currentSnapshot(out, cases, Date.now())) return
     setSending(true)
     const ok = p.action === 'assign' ? await send({ case_id: p.case_id }, p.crew_id)
       : await act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of })
@@ -936,7 +936,7 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
     setNotice(p.action === 'assign' ? `${p.crew_id} assigned to ${short(p.case_id)}.` : 'Updated. Check the board for current status.')
     setOut(null)
   }
-  const proposals = error ? [] : shownProposals(out, cases, now, busy)
+  const proposals = error ? [] : shownProposals(out, cases, now, busy, q)
   const byShort = (s) => cases.find((c) => c.case_id.startsWith(s.slice(1)))
   return (
     <section className="panel">
@@ -960,6 +960,7 @@ function Assistant({ act, send, cases, onFocus, reload, error }) {
           })}
         </motion.p>
       )}
+      {fresh && !busy && edited(out, q) && out.proposals?.length > 0 && <p className="muted small">Question changed. Ask again to see actions for it.</p>}
       {notice && <p role="status">{notice}</p>}
       {proposals.length > 0 && <h3 className="side">Pending confirmation</h3>}
       {proposals.map((p) => (

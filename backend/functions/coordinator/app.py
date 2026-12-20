@@ -85,12 +85,10 @@ def _suggest(question):
     return proposed, {c["case_id"]: c["updated_at"] for c in cases}
 
 
-ACTION_QUESTION = re.compile(r"\b(vans?|send|assign|dispatch|crew|attention|cancel|release|merge|mark)\b", re.I)
-
-
 def ask(question):
     proposed, prior = [], {}
-    if re.search(r"\b(cancel|release|merge|mark)\b", question, re.I):
+    wanted = ops.wants_action(question)
+    if wanted and re.search(r"\b(cancel|release|merge|mark)\b", question, re.I):
         proposed, prior = _suggest(question)
     started = monotonic()
     vans = {u["Username"] for page in COGNITO.get_paginator("list_users_in_group").paginate(
@@ -106,7 +104,7 @@ def ask(question):
             if p["action"] != "assign":
                 p["reason"] = "Suggested for manual review. Check the case before confirming."
                 pairs.append(p)
-    if not ACTION_QUESTION.search(question):
+    if not wanted:
         pairs = []  # a question that only asks for information gets no buttons
     refs = list(dict.fromkeys(re.findall(r"#([0-9a-f]{6,32})\b", question.lower())))[:3]
     if refs:  # named cases: answer from their own records; act only on a ref that names exactly one case

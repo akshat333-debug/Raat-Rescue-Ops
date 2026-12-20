@@ -29,3 +29,16 @@ test('no proposal buttons while a new answer is pending, or for a stale one', as
   assert.deepEqual(shownProposals(out, cases, t + 21000, false), [])
   assert.deepEqual(shownProposals(null, cases, t, false), [])
 })
+test('actions belong to the question that was asked, not to an edited draft', async () => {
+  const { shownProposals, edited } = await import('./src/assistant.js')
+  const t = Date.now()
+  const out = { asked: 'Send a van to #2aac78', as_of: new Date(t).toISOString(), versions: { a: 'v1' },
+    proposals: [{ action: 'assign', case_id: 'a', crew_id: 'van-7' }] }
+  const cases = [{ case_id: 'a', updated_at: 'v1', state: 'triaged' }]
+  assert.equal(shownProposals(out, cases, t, false, 'Send a van to #2aac78 ').length, 1)  // trailing space only
+  assert.deepEqual(shownProposals(out, cases, t, false, 'Do not send a van to #2aac78.'), [])
+  assert.deepEqual(shownProposals(out, cases, t, false, 'Send a van to #2aac7'), [])  // mid-edit
+  assert.deepEqual(shownProposals(out, cases, t, true, 'Send a van to #2aac78'), [])   // loading
+  assert.ok(edited(out, 'Any duplicates?'))
+  assert.ok(!edited(null, 'x'))
+})

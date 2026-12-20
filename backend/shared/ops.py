@@ -267,3 +267,21 @@ def case_answer(question, matches, ref, now):
         lines.append("Possible duplicate of " + ", ".join("#" + d[:6] for d in c["duplicate_of"]) +
                      " (code flag: an earlier report within 150 m and 2 h; not merged unless the coordinator does).")
     return "\n".join(lines)
+
+
+# Proposal buttons only for an explicit request. Naming an action ("has a van been assigned?") is not a request,
+# and any negation or hold-off word fails closed: no buttons, the coordinator can still act from the board.
+_HOLD_OFF = re.compile(r"\b(not|no|don'?t|dont|never|stop|avoid|without|nobody|none|wait|hold off|yet)\b|n't\b", re.I)
+_ACT = r"(send|assign|dispatch|cancel|release|merge|mark)"
+_REQUEST = [re.compile(p, re.I) for p in (
+    rf"^\s*(please\s+)?{_ACT}\b",                              # imperative: "Send a van to #2aac78"
+    rf"\b(can|could|would|should) (you|we|i)\s+{_ACT}\b",      # "Can you send vans to ..."
+    r"\b(which|what) (van|crew)s? should\b",                    # "Which van should go to #2aac78?"
+    r"\bneeds? attention\b",                                    # board triage: suggests vans for waiting cases
+    r"^\s*(please\s+)?suggest\b",
+)]
+
+
+def wants_action(question):
+    """True only when the question plainly asks for an action to confirm."""
+    return not _HOLD_OFF.search(question) and any(p.search(question) for p in _REQUEST)
