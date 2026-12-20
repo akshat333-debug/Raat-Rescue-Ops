@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 20, case-specific coordinator answers and app-hold wording (D-76). Not deployed.
+**Last updated:** Dec 20, case-specific coordinator answers and app-hold wording (D-76), deployed and spot-checked live.
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Left (Akshat):** submit before Dec 20 midnight IST. Repo is public, video is up.
 
