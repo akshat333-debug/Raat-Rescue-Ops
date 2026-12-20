@@ -6,8 +6,7 @@
 //        node video/record.mjs cards      (title cards only, no sign-in)
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import readline from 'node:readline'
-import { Writable } from 'node:stream'
+import { execFileSync } from 'node:child_process'
 
 const require = createRequire(`${process.env.HOME}/.nvm/versions/node/v24.20.0/lib/node_modules/@playwright/cli/`)
 const { chromium } = require('playwright')
@@ -53,15 +52,10 @@ const cards = {
 if (cardsOnly) { await browser.close(); process.exit(0) }
 
 // ---- sign-in (off camera) ----
-async function hidden(q) {
-  const rl = readline.createInterface({ input: process.stdin, output: new Writable({ write: (c, e, cb) => cb() }), terminal: true })
-  process.stdout.write(q)
-  const a = await new Promise((r) => rl.question('', r))
-  rl.close()
-  process.stdout.write('\n')
-  return a
-}
-const PW = process.env.DEMO_PW || await hidden('Staff demo password (hidden): ')
+// the same hidden prompt as backend/demo-logins.sh (bash read -s): Node's readline needs a real TTY output to see Enter
+const hidden = (q) => execFileSync('bash', ['-c', `read -rsp "${q}" p </dev/tty; echo >&2; printf %s "$p"`],
+  { stdio: ['inherit', 'pipe', 'inherit'] }).toString()
+const PW = process.env.DEMO_PW || hidden('Staff demo password (hidden): ')
 async function login(user, screen) {
   const ctx = await browser.newContext({ viewport: V })
   const p = await ctx.newPage()
