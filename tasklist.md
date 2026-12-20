@@ -2,7 +2,7 @@
 
 **Last updated:** Dec 20, demo video built (D-69).
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
-**Reminder for Dec 19 night (Akshat):** make the repo public (before Dec 20 8 AM), record the 3-minute video (ask Claude for the script), submit after Dec 20 8 AM. Teammate commits skipped by choice.
+**Left (Akshat):** submit before Dec 20 midnight IST. Repo is public, video is up.
 
 **Current focus:** Day 3 built; demo script, architecture doc and judges README written (D-35). Team: set passwords and run `docs/demo-script.md`; record and label voice notes so DEV/TEST can be scored. Intake accuracy measured on held-out real voice notes (D-49).
 
@@ -87,7 +87,8 @@
 - [x] Per-route limits on paid AI routes, polling paused in hidden tabs, staged demo cases seeded (D-44)
 - [x] Spotter picks the landmark from Delhi matches with their area (D-45)
 - [x] Team: run `backend/demo-logins.sh` (sets the password, fills the README, pushes)
-- [ ] Make the repo public before Dec 20 8 AM; submit
+- [x] Repo made public Dec 20 (history re-scanned first: clean)
+- [ ] Submit on the hackathon page (live app, repo, video links) before Dec 20 midnight IST
 
 ## Team admin
 - [x] Each member: AWS Builder Center student verification (all three confirmed Dec 19)
