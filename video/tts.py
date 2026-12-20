@@ -13,7 +13,7 @@ for s in json.loads((HERE / "scenes.json").read_text()):
     if wav.exists():
         continue
     body = {"text": s["say"], "language_code": "en-IN", "model": "bulbul:v3", "speaker": speaker,
-            "pace": 1.05, "speech_sample_rate": 44100}
+            "pace": 1.12, "speech_sample_rate": 44100}
     req = urllib.request.Request("https://api.sarvam.ai/text-to-speech", json.dumps(body).encode(),
                                  {"api-subscription-key": key, "Content-Type": "application/json"})
     try:

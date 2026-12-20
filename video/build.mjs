@@ -9,7 +9,7 @@ const scenes = JSON.parse(fs.readFileSync(new URL('scenes.json', import.meta.url
 const dur = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString())
 const ff = (args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'inherit' })
 const ENC = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '30', '-preset', 'medium', '-crf', '20', '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '160k']
-const LEAD = 0.4, TAIL = 0.7 // silence before and after each voice line
+const LEAD = 0.3, TAIL = 0.5 // silence before and after each voice line
 
 const list = []
 for (const { id } of scenes) {
