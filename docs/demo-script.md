@@ -20,16 +20,18 @@ Every case here is **staged by the team** and the app footer says so (D-19). Use
    - Expect: the case moves under **Your cases**, "Going to <Women or Families shelter>", "N min by road, X spare beds (count of <date>)", "Backup: …". Road minutes come from Amazon Location.
    - Press **Hear in Hindi**: Polly (Kajal) reads the instruction.
    - Press **Plan my route** (useful with 2+ claimed cases).
+   - In **Check group size and shelter eligibility**, set People and Shelter type, then **Confirm & hold for 1 h**. Expect "N held in this app until HH:MM IST · not a shelter acceptance". Until then the ticket says "App suggestion · no space held".
 4. **Crew**: **On the way**, then **Picked up**. The progress line moves with each tap.
 5. **Caretaker** (*Shelter* tab): first, as `coordinator-1` on the *Shelter* tab, pick the shelter the case is going to and tap **Assign caretaker here** for `caretaker-1` (a caretaker can only act for their assigned shelter; the API refuses anything else). Signed in as `caretaker-1`, the screen shows only people heading there ("1 incoming, closest N min away"). Before confirming, tap **History** on the card: reported, triaged, claimed, en route, picked up, each with who and when. **Confirm arrival**.
    - Expect: the case leaves the open board.
 
-## Scene B: shelter can't take, automatic re-route
+## Scene B: shelter can't take, app suggests the next shelter
 1. Spotter: new text report, e.g. "ISBT Kashmere Gate bus stand, ek aadmi nashe mein, thand mein pada hai".
 2. Crew: **Take this case** (destination should be a recovery or General shelter), **On the way**, **Picked up**.
 3. Caretaker: **Can't take**, reason **full**, **Save**.
    - Expect: "Shelter said no. The next shelter below is the app's pick; its ticket says whether space is held.", the declined DUSIB number and refusal reason, and a **suggested** next shelter with a different DUSIB number (even when the names match), marked "App suggestion · no space held · not accepted by the shelter" until the crew holds space. A hold is the app's own 1-hour reservation of the reported count, not the shelter accepting the person. Crew screen updates within 5 s.
-4. Caretaker: **Confirm arrival** at the new shelter.
+4. Crew: **Confirm & hold for 1 h** at the suggested shelter. The ticket changes to "held in this app until HH:MM IST · not a shelter acceptance".
+5. Caretaker of the new shelter: **Confirm arrival** (disabled until the crew holds space). The reporter tracker says "Safe inside".
 
 ## Scene C: refusal, then re-check
 1. Spotter: new report. Crew: **Take this case**, then **Refused to come**: reason (e.g. "afraid of theft"), tick **Blanket given**, **Save**.

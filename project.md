@@ -45,7 +45,7 @@ Reporting shelters in Delhi had a median of **10,957 unused places across 23 nig
    - Always give a backup.
 6. **Caretaker.**
    - Sees incoming cases with ETA, then confirms arrival, which closes the case.
-   - Or "can't take" with a reason (full, no ID, …): automatic re-route to the backup, and the denial is logged.
+   - Or "can't take" with a reason (full, no ID, …): the app suggests the next shelter (no space held until the crew holds it again), and the denial is logged.
 7. **Refusal.** The crew logs a reason and marks a blanket as given. If tonight's minimum is below 10°C, EventBridge Scheduler creates a **re-check in 2 hours** and the case comes back to the queue.
 8. **Coordinator.**
    - Live map and board.
@@ -117,7 +117,7 @@ Also: public repo (history after Dec 17), team code YT8QGW, Builder Center stude
 ## 8. Video plan (3 minutes)
 - **0:00–0:20:** the night: 10,000 empty beds vs people on the street (DUSIB's own numbers), and the 204 unidentified bodies (causes not given).
 - **0:20–1:50:** one staged case live on three phones. Spotter voice note → enriched case on the coordinator map → crew claims it and gets the route → caretaker sees "2 incoming, 9 min" → confirms arrival → case closed.
-- **1:50–2:20:** a refusal: blanket logged, then the re-check firing 2 hours later; a shelter "can't take" leading to an automatic re-route.
+- **1:50–2:20:** a refusal: blanket logged, then the re-check firing 2 hours later; a shelter "can't take", the app suggesting the next shelter, and the crew holding space there.
 - **2:20–2:45:** the coordinator agent finds unattended cases and proposes a reassignment; the morning report.
 - **2:45–3:00:** AWS architecture, honest limits, what is real and what is staged.
 
