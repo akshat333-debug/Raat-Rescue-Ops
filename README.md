@@ -6,7 +6,7 @@
 
 Delhi has about 10,000 empty night-shelter beds on a winter night, yet every winter unidentified bodies are found on its streets, most believed homeless. The beds exist; getting each person to one is what fails. Raat Rescue Ops runs that night operation: a public report, a rescue van, a shelter with a free bed on real road times, the shelter's yes or no, and a live tracker for the person who reported it.
 
-**[Open the live app](https://main.dfj1qn8mebo0c.amplifyapp.com)** · [Try it in 2 minutes](#try-it-in-2-minutes) · [Architecture](docs/architecture.md) · Demo video: coming soon
+**[Open the live app](https://main.dfj1qn8mebo0c.amplifyapp.com)** · [Try it in 2 minutes](#try-it-in-2-minutes) · [Architecture](docs/architecture.md) · **[Watch the 3-minute demo](https://youtu.be/8S9RHk5p8I8)**
 
 Built in 4 days on AWS by team **FrostByte** for WeMakeDevs Winter Hacks (Dec 17–20, 2026).
 

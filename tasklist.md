@@ -80,7 +80,7 @@
 - [x] Video script with timings and narration: `docs/video-script.md`; known limits listed in `README.md`
 - [x] UI redesign (night theme, progress rail, chips, spotter confirmation), repo cleanup, MIT LICENSE, README rewrite (D-41)
 - [x] Record the 3-minute video: `video/` scripts (D-69), 2:58, built locally in `video/out/` (not committed)
-- [ ] Upload the video to YouTube and put the link in README (team does this)
+- [x] Video on YouTube (unlisted): https://youtu.be/8S9RHk5p8I8, linked in README
 - [x] Check spend ($0.00) and leftover resources (none) (D-42)
 - [x] Secrets scan of full git history before the public flip: clean (D-42)
 - [x] Judges get shared demo logins in the README (D-43)
