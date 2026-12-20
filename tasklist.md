@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 20, demo video built (D-69).
+**Last updated:** Dec 20, README restructured (D-71).
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Left (Akshat):** submit before Dec 20 midnight IST. Repo is public, video is up.
 
