@@ -10,6 +10,6 @@ On 25 held-out recordings of staged situations, the intake system counted people
 
 The cases are fictional. The prototype has no official dispatch integration. Crews confirm suitability and hold reported space for one hour within the demo. Actual shelter admission still needs a caretaker.
 
-[Demo](https://youtu.be/8S9RHk5p8I8) · [App](https://main.dfj1qn8mebo0c.amplifyapp.com) · [Source, credits and evaluation](https://github.com/akshat333-debug/Raat-Rescue-Ops)
+[Demo](https://youtu.be/h6I4Jv8F54s) · [App](https://main.dfj1qn8mebo0c.amplifyapp.com) · [Source, credits and evaluation](https://github.com/akshat333-debug/Raat-Rescue-Ops)
 
 AI coding assistance included OpenAI Codex for review, fixes and tests.

@@ -4,13 +4,13 @@
 
 **WeMakeDevs Winter Hacks 2026 (AWS Builder Center, Bharat Builds Tour Event 03) · Team FrostByte**
 
-[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/8S9RHk5p8I8) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-144%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/h6I4Jv8F54s) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-144%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 ![The public Report screen: tonight's lowest temperature, empty beds counted from DUSIB data, a "Call 112 first" banner and the report form](docs/img/report.png)
 
 *The public Report screen, live. Tonight's low comes from the forecast, the empty-bed count from DUSIB's own nightly reports. No login needed to report.*
 
-**▶ Demo video (3 min, narrated, captioned): https://youtu.be/8S9RHk5p8I8**  
+**▶ Demo video (2:21, narrated, staged demo): https://youtu.be/h6I4Jv8F54s**  
 **🌙 Try it live, on any phone: https://main.dfj1qn8mebo0c.amplifyapp.com** (staff logins in [Try it in 2 minutes](#try-it-in-2-minutes))
 
 A van picks up a woman near Nizamuddin station. The shelter says it is full. Where should the driver go next, and who checks that she arrived?
@@ -38,7 +38,7 @@ Run `python3 pipeline/analyze_overflow.py` with the included snapshot. See the s
 | Built on AWS | [How AWS is used](#how-aws-is-used) · [`docs/architecture.md`](docs/architecture.md) · [`backend/template.yaml`](backend/template.yaml) |
 | Design and usability | [Live app](https://main.dfj1qn8mebo0c.amplifyapp.com) on a phone · Hindi voice in, Hindi voice out · [`docs/design.md`](docs/design.md) |
 | Execution: it works | [Try it in 2 minutes](#try-it-in-2-minutes) with shared staff logins · [CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) · [measured intake](#ai-that-suggests-code-that-decides) |
-| Demo video, ≤ 3 min | [youtu.be/8S9RHk5p8I8](https://youtu.be/8S9RHk5p8I8) |
+| Demo video, ≤ 3 min | [youtu.be/h6I4Jv8F54s](https://youtu.be/h6I4Jv8F54s) |
 | Every decision and why | [`decisions.md`](decisions.md) (D-1 to D-74) |
 
 ## The problem
