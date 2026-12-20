@@ -53,7 +53,7 @@ Run `python3 pipeline/analyze_overflow.py` with the included snapshot. See the s
 | **Report** | anyone, no login | Describe the person (text or a Hindi voice note), add a photo, a landmark or GPS, send, then watch the case move live until the person is inside a shelter. Offline drafts stay on the phone. Confirmed locations retry automatically while the page is open. Choose an unconfirmed landmark after reconnecting. |
 | **Van** | rescue van crew | Take a case, get a suitable shelter and a backup ranked by free beds and real road times, hear the case read out in Hindi, mark progress or a refusal with its reason. |
 | **Shelter** | shelter caretaker | See who is heading to their shelter, confirm arrival, or say "can't take" and the app looks for another suitable shelter and flags unsuccessful searches. |
-| **Control room** | coordinator | Live stats, a map (urgent cases pulse, a dashed line from each van to its shelter) and the board; send a named van (each van's load shown); an assistant that suggests actions the coordinator confirms; the morning report; add van and shelter logins (staff never sign themselves up). |
+| **Control room** | coordinator | Live stats, a map (urgent cases pulse, a dashed line from each van to its shelter) and the board; send a named van (each van's load shown); an assistant that suggests actions the coordinator confirms; the morning report; staff never sign themselves up (adding logins is turned off for the shared demo coordinator). |
 
 ### One case, end to end
 ```mermaid
