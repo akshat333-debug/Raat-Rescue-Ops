@@ -92,5 +92,5 @@
 
 ## Team admin
 - [x] Each member: AWS Builder Center student verification (all three confirmed Dec 19)
-- [ ] Claim the $100 credits form if needed (team code YT8QGW)
+- [x] $100 credits form filled (team code YT8QGW)
 - [x] No open decisions: D-14 decided (GLM-5), D-13 (NGO outreach) skipped
