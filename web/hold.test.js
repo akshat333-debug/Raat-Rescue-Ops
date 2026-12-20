@@ -48,3 +48,21 @@ test('reporter tracker never says "heading to" a shelter where no space is held'
   assert.match(STR.en.side.reroutedNoHold, /not held space there yet/)
   assert.match(STR.hi.stepText[3]('DUSIB 741', false), /जगह नहीं रोकी/)
 })
+
+test('a case stays locked until its action and reload finish, and unlocks after a failure', async () => {
+  const { lockCase, moveBody } = await import('./src/pending.js')
+  let state = {}
+  const set = (f) => { state = f(state) }
+  let finish
+  const run = lockCase(set, 'abc', () => new Promise((r) => { finish = r }))
+  assert.deepEqual(state, { abc: true })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(state, { abc: true }) // still saving: controls stay disabled
+  finish('ok')
+  assert.equal(await run, 'ok')
+  assert.deepEqual(state, {})
+  await lockCase(set, 'abc', () => Promise.reject(new Error('409'))).catch(() => {})
+  assert.deepEqual(state, {})
+  assert.deepEqual(moveBody({ updated_at: 'v1' }, 'delivered', { reason: 'x' }), { to: 'delivered', reason: 'x', expected_update: 'v1' })
+  assert.equal(moveBody({ updated_at: 'v1' }, 'cancelled', { expected_update: 'other' }).expected_update, 'v1') // the card's version wins
+})

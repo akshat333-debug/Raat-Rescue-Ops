@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { shelterLabel } from './shelter'
 import { spaceLine, trackNote } from './hold'
+import { lockCase, moveBody } from './pending'
 import { currentSnapshot, confirmed, shownProposals, edited, uniqueCase } from './assistant'
 import { api, upload } from './api'
 import { currentUser, setNewPassword, signIn, signOut } from './auth'
@@ -751,7 +752,7 @@ const checkNote = (c) => {
 }
 const mins = (m) => (m < 1 ? '<1' : `${Math.round(m)}`)
 
-function CaseCard({ c, actions, onFocus, focused, role }) {
+function CaseCard({ c, actions, onFocus, focused, role, busy }) {
   const place = c.landmark_match || c.landmark || (c.near ? `Near ${c.near}` : 'Reported by GPS')
   return (
     <motion.li layout={!still} {...rise} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
@@ -807,7 +808,10 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
       )}
       {c.photo_key && !c.photo_url && <p className="muted small"><Loader2 size={14} className="spin" /> Photo being checked for faces</p>}
       {c.duplicate_of?.length > 0 && <p className="side">Maybe the same people as {c.duplicate_of.map(short).join(', ')}</p>}
-      <div className="actions">{actions(c)}</div>
+      <fieldset className="actions" disabled={busy} aria-busy={busy}>
+        {actions(c)}
+        {busy && <span className="muted small saving"><Loader2 size={14} className="spin" /> Saving…</span>}
+      </fieldset>
       <div className="links">
         <History caseId={c.case_id} />
         {onFocus && <button className="link" onClick={() => onFocus(c)}><MapPin size={15} /> Show on map</button>}
@@ -816,7 +820,7 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
   )
 }
 
-function CaseList({ cases, actions, empty, onFocus, title, focusId, role }) {
+function CaseList({ cases, actions, empty, onFocus, title, focusId, role, pending }) {
   if (!cases.length) return empty ? <p className="empty">{empty}</p> : null
   return (
     <>
@@ -824,7 +828,7 @@ function CaseList({ cases, actions, empty, onFocus, title, focusId, role }) {
       <ul className="cases">
         <AnimatePresence initial={false} mode="popLayout">
           {[...cases].sort(byPriority).map((c) => (
-            <CaseCard key={c.case_id} c={c} actions={actions} onFocus={onFocus} focused={focusId === c.case_id} role={role} />
+            <CaseCard key={c.case_id} c={c} actions={actions} onFocus={onFocus} focused={focusId === c.case_id} role={role} busy={!!pending?.[c.case_id]} />
           ))}
         </AnimatePresence>
       </ul>
@@ -1222,7 +1226,9 @@ function Board({ role, user }) {
   const { cases, at, loaded, error, setError, reload, toasts } = useCases()
   const crew = user.name
   const act = (path, body) => api(path, { method: 'POST', body })
-    .then(async (result) => { await reload(); return result }, (e) => { setError(e.message); return false })
+    .then(async (result) => { await reload(); return result }, async (e) => { setError(e.message); await reload(); return false })
+  const [pending, setPending] = useState({}) // case ids with a staff action in flight
+  const locked = (c, run) => lockCase(setPending, c.case_id, run)
   const [route, setRoute] = useState(null)
   const [mapOpen, setMapOpen] = useState(() => matchMedia('(min-width: 960px)').matches)
   const [focus, setFocus] = useState(null)
@@ -1273,12 +1279,12 @@ function Board({ role, user }) {
     navigator.geolocation?.getCurrentPosition((p) => send(p.coords.latitude, p.coords.longitude),
       () => setError('Turn on location to plan the route'))
   }
-  const move = (c, to, extra) => act(`/cases/${c.case_id}/transition`, { to, ...extra })
+  const move = (c, to, extra) => locked(c, () => act(`/cases/${c.case_id}/transition`, moveBody(c, to, extra)))
   const actions = (c) => {
     if (role === 'crew') {
       const check = <BedCheck key={c.updated_at} c={c} reload={reload} />
       if (['reported', 'triaged'].includes(c.state))
-        return user.groups.includes('crew') && <button className="primary" onClick={() => claim(c)}><Truck size={18} /> Take this case</button>
+        return user.groups.includes('crew') && <button className="primary" onClick={() => locked(c, () => claim(c))}><Truck size={18} /> Take this case</button>
       if (c.crew_id === crew && ['picked_up', 'rerouted'].includes(c.state) && c.destination && hasHold(c))
         return <a className="button primary" href={directions(c.destination)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions to {shelterLabel(c.destination)}</a>
       if (c.crew_id === crew && ['picked_up', 'rerouted', 'denied_at_shelter'].includes(c.state))
@@ -1319,7 +1325,7 @@ function Board({ role, user }) {
               Same as {short(c.duplicate_of[0])}
             </button>
           )}
-          <SendVan vans={vans} cases={cases} onSend={(v) => claim(c, v)} />
+          <SendVan vans={vans} cases={cases} onSend={(v) => locked(c, () => claim(c, v))} />
           <WithReason label="Not real: close" reasons={['not a real report', 'test or prank', 'other']} onSend={(b) => move(c, 'cancelled', b)} />
         </>
       )
@@ -1331,7 +1337,7 @@ function Board({ role, user }) {
   const mineNow = cases.filter((c) => c.crew_id === crew && !['reported', 'triaged'].includes(c.state))
   const activeCount = mineNow.filter((c) => VAN_BUSY.includes(c.state)).length
   const waiting = cases.filter((c) => ['reported', 'triaged'].includes(c.state))
-  const list = { actions, onFocus: showOnMap, focusId: focus?.case_id, role }
+  const list = { actions, onFocus: showOnMap, focusId: focus?.case_id, role, pending }
   return (
     <div className={mapOpen ? 'stage' : 'stage queue-only'}>
       {mapOpen && <div className="stage-map"><CaseMap cases={mapCases} focus={focus} /></div>}

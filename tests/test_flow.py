@@ -97,6 +97,50 @@ class FullJourneyTest(test_reroute.RerouteTest):  # reuses its isolated bucket, 
         self.assertEqual(self.call("POST /cases/{id}/transition", *coord, {"to": "cancelled", "expected_update": fresh}, cid=self.cid)[0], 200)
 
 
+    def test_repeated_and_stale_clicks_after_refusal_and_arrival(self):
+        """The gap the live check saw: buttons stayed live for 2-3 s after Save. Whatever the screen does,
+        a repeat or stale click from the version the user saw must not change the case again."""
+        S, coord, van = self.app.S, ("coordinator-1", "[coordinator]"), ("van-8", "[crew]")
+        for sid in ("001", "002"):
+            self.call("POST /shelters/{id}/beds", *coord, {"spare_beds": 3}, cid=sid)
+        self.case = S.create_case({"lat": 28.60, "lon": 77.20, "text": "STAGED", "count": 1, "gender": "male"}, actor="t")["case_id"]
+        S.transition(self.case, "triaged", actor="t")
+        with patch.object(self.app, "_vans", return_value={"van-8"}):
+            self.call("POST /cases/{id}/claim", *coord, {"crew_id": "van-8"})
+        self.call("POST /cases/{id}/destination", *van, {})
+        hold = {"shelter_id": "001", "count": 1, "purpose": "General"}
+        self.assertEqual(self.call("POST /cases/{id}/confirm", *van, hold)[0], 200)
+        self.assertEqual(self.call("POST /cases/{id}/confirm", *van, hold)[0], 200)  # a repeated hold keeps one hold
+        self.assertEqual(list(self.bed("001")["holds"]), [self.case])
+        for to in ("en_route", "picked_up"):
+            self.call("POST /cases/{id}/transition", *van, {"to": to})
+        self.assertEqual(self.call("POST /cases/{id}/transition", *van, {"to": "picked_up"})[0], 409)  # double tap
+
+        self.desk("care-1", "001")
+        seen = S.get_case(self.case)["updated_at"]  # the card the desk and the control room were looking at
+        deny = {"to": "denied_at_shelter", "reason": "other", "expected_update": seen}
+        self.assertEqual(self.call("POST /cases/{id}/transition", "care-1", "[caretaker]", deny)[1]["destination"]["shelter_id"], "002")
+        # the same Save again, from the desk and from the control room's copy of the old card
+        self.assertEqual(self.call("POST /cases/{id}/transition", "care-1", "[caretaker]", deny)[0], 403)
+        self.assertEqual(self.call("POST /cases/{id}/transition", *coord, deny)[0], 409)
+        self.assertEqual(self.call("POST /cases/{id}/transition", *coord, {"to": "delivered", "expected_update": seen})[0], 409)
+        c = S.get_case(self.case)
+        self.assertEqual((c["state"], c["destination"]["shelter_id"], len(c["denied_shelters"])), ("rerouted", "002", 1))
+
+        self.assertEqual(self.call("POST /cases/{id}/confirm", *van, {**hold, "shelter_id": "002"})[0], 200)
+        self.desk("care-2", "002")
+        seen = S.get_case(self.case)["updated_at"]
+        arrive = {"to": "delivered", "expected_update": seen}
+        self.assertEqual(self.call("POST /cases/{id}/transition", "care-2", "[caretaker]", arrive)[0], 200)
+        for who in (("care-2", "[caretaker]"), coord):  # repeat arrival, and the old "Can't take" still on screen
+            self.assertEqual(self.call("POST /cases/{id}/transition", *who, arrive)[0], 409)
+            self.assertIn(self.call("POST /cases/{id}/transition", *who, {**deny, "expected_update": seen})[0], (403, 409))
+        self.assertEqual(S.find(self.case[:8])[0]["state"], "delivered")
+        self.assertEqual(sum(self.bed("002")["used"].values()), 1)  # counted once
+        self.assertEqual(self.bed("001").get("used", {}), {})
+
+
 def load_tests(loader, tests, pattern):  # only this journey; the inherited reroute tests run in their own module
     return unittest.TestSuite([FullJourneyTest("test_report_to_arrival_with_one_refusal"),
-                               FullJourneyTest("test_confirmed_proposal_fails_if_the_case_changed_since_the_answer")])
+                               FullJourneyTest("test_confirmed_proposal_fails_if_the_case_changed_since_the_answer"),
+                               FullJourneyTest("test_repeated_and_stale_clicks_after_refusal_and_arrival")])
