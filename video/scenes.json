@@ -1,38 +1,174 @@
 [
  {
   "id": "01-problem",
-  "say": "Every winter night, Delhi's night shelters report about ten thousand empty beds. We added up DUSIB's own nightly counts to find that. Yet between the first of December 2025 and the sixth of January 2026, two hundred and four unidentified bodies were found on Delhi's streets, most believed homeless. The beds exist. What fails is the night operation that gets people into them: fifteen rescue teams for the whole city. Raat Rescue Ops is the control room for that night."
+  "lines": [
+   {
+    "say": "Every winter night, Delhi's night shelters report about ten thousand empty beds."
+   },
+   {
+    "say": "Yet between December 2025 and early January 2026, two hundred and four unidentified bodies were found on Delhi's streets, most believed homeless."
+   },
+   {
+    "say": "The beds exist. What fails is getting people to them at night: fifteen rescue teams for the whole city."
+   }
+  ]
+ },
+ {
+  "id": "01-cast",
+  "lines": [
+   {
+    "say": "Raat Rescue Ops puts everyone who can help on one live board."
+   },
+   {
+    "say": "Anyone who sees someone in the cold can report: a passer-by, or an NGO volunteer on a night round."
+   },
+   {
+    "say": "A night coordinator runs the control room. A person, from DUSIB or a partner NGO, not the AI."
+   },
+   {
+    "say": "Van crews and shelter caretakers do the rest. Meet Riya, Rohan, Suresh and Meena."
+   }
+  ]
  },
  {
   "id": "02-report",
-  "say": "A passer-by sees someone in the cold. No app to install, no login. They tap who it is, or record a Hindi voice note, type the nearest landmark, and pick the right place. The top of the screen shows tonight's real forecast low, and the empty beds from DUSIB's latest count. The report lands on the live board at once, and the reporter gets a tracker."
+  "lines": [
+   {
+    "say": "Ten forty at night. Riya, a college student, passes Nizamuddin station and sees an old woman alone, shivering.",
+    "note": "Riya: a passer-by. No app, no login."
+   },
+   {
+    "say": "She opens the page. It shows tonight's forecast low and the free beds in Delhi's shelters.",
+    "note": "Real data: Open-Meteo forecast, DUSIB nightly bed count"
+   },
+   {
+    "say": "She taps what she sees, types the nearest landmark, and picks the right place.",
+    "note": "Type, tap, or send a Hindi voice note (Amazon Transcribe)"
+   },
+   {
+    "say": "She sends it, and gets a live tracker.",
+    "note": "On the board within seconds"
+   }
+  ]
  },
  {
   "id": "03-control",
-  "say": "In the control room, the case arrives already sorted. A model on Amazon Bedrock reads the report and pulls out who it is: an elderly woman, sick and shivering. But plain code, not the AI, sets the priority, from those flags and tonight's forecast. Anything medical says: call 112 first."
+  "lines": [
+   {
+    "say": "In the control room, Rohan sees it arrive, already sorted.",
+    "note": "Rohan: night coordinator, a person"
+   },
+   {
+    "say": "Amazon Bedrock read Riya's words and pulled out who it is: an elderly woman, sick.",
+    "note": "AI only extracts the details"
+   },
+   {
+    "say": "But plain code, not the AI, marked it urgent, from those flags and tonight's forecast.",
+    "note": "Priority is set by rules in code"
+   },
+   {
+    "say": "Anything medical says: call 112 first.",
+    "note": "Never replaces emergency services"
+   }
+  ]
  },
  {
   "id": "04-van",
-  "say": "A van crew takes the case. Only one van can ever hold it. The rules pick a shelter that suits her, with free beds and real road minutes from Amazon Location, plus a backup. The crew can hear it in Hindi, read by Amazon Polly. On the way. Picked up."
+  "lines": [
+   {
+    "say": "Suresh drives van seven. The case tops his queue, and he takes it.",
+    "note": "Suresh: van crew"
+   },
+   {
+    "say": "Only one van can hold a case, so two crews never race to the same person.",
+    "note": "One van per case, enforced by the server"
+   },
+   {
+    "say": "Code picks a shelter that suits her, with free beds and real road minutes from Amazon Location, plus a backup.",
+    "note": "Shelter chosen by rules + Amazon Location road times"
+   },
+   {
+    "say": "He can hear it in Hindi, read by Amazon Polly. On the way. Picked up.",
+    "note": "Amazon Polly reads the instruction in Hindi"
+   }
+  ]
  },
  {
   "id": "05-shelter",
-  "say": "At the shelter, the caretaker sees who is coming. Tonight it's full, so they say so with one tap. The case moves to the backup shelter by itself, and the van sees the new destination. There, the arrival is confirmed. Every step is logged, with who and when."
+  "lines": [
+   {
+    "say": "At the shelter, Meena the caretaker sees who is coming.",
+    "note": "Meena: shelter caretaker"
+   },
+   {
+    "say": "Tonight her shelter is full. One tap says so.",
+    "note": "Reason logged: full"
+   },
+   {
+    "say": "The case moves to the backup shelter by itself, and Suresh's screen updates.",
+    "note": "Automatic re-route, no phone calls"
+   },
+   {
+    "say": "There, the arrival is confirmed. Every step is logged, with who and when.",
+    "note": "Full history on every case"
+   }
+  ]
  },
  {
   "id": "06-tracker",
-  "say": "And the person who reported it sees the outcome: safe inside a shelter tonight. Never the person's details."
+  "lines": [
+   {
+    "say": "Riya's phone updates too: safe inside a shelter tonight. She never sees the woman's details.",
+    "note": "The reporter sees status only"
+   }
+  ]
  },
  {
   "id": "07-refusal",
-  "say": "Some people refuse to come. The crew logs why, and leaves a blanket. On a night below ten degrees, EventBridge Scheduler puts the case back in the queue two hours later. Tonight's forecast low is ten point four degrees, just above that line, so the app says plainly why no re-check was set."
+  "lines": [
+   {
+    "say": "Not everyone agrees to come. At ISBT, two men say no, afraid of theft. Suresh logs why and leaves blankets.",
+    "note": "Refusal reason and blanket logged"
+   },
+   {
+    "say": "On nights below ten degrees, EventBridge Scheduler brings the case back two hours later.",
+    "note": "Amazon EventBridge Scheduler re-check"
+   },
+   {
+    "say": "Tonight's low is ten point four, so the app says plainly why no re-check was set.",
+    "note": "The rule is shown, not hidden"
+   }
+  ]
  },
  {
   "id": "08-assistant",
-  "say": "The coordinator can ask an assistant what needs attention. It only proposes. Code checks every proposal, and a human confirms. Which van goes to which case is decided by code, not the model. Every morning, a report counts the night, with the numbers computed in code."
+  "lines": [
+   {
+    "say": "Rohan asks the assistant which cases need attention.",
+    "note": "Assistant on Amazon Bedrock"
+   },
+   {
+    "say": "It only proposes. Code checks each proposal, and Rohan decides. Which van goes where is worked out by code.",
+    "note": "AI proposes, a person confirms"
+   },
+   {
+    "say": "At six every morning, a report counts the night, with every number computed in code.",
+    "note": "Counts in code; AI only writes the sentences"
+   }
+  ]
  },
  {
   "id": "09-aws",
-  "say": "All of it is serverless on AWS: Lambda, API Gateway, Cognito, S3, Bedrock, Rekognition to blur faces, Transcribe, Polly, Location and EventBridge, deployed with SAM from GitHub Actions. Shelter data, road times and forecasts are real. The people in this demo are staged by our team. Raat Rescue Ops. No report left behind."
+  "lines": [
+   {
+    "say": "All of it is serverless on AWS: Lambda, API Gateway, Cognito, S3, Bedrock, Rekognition to blur faces, Transcribe, Polly, Location and EventBridge, deployed with SAM."
+   },
+   {
+    "say": "Shelter data, road times and forecasts are real. The characters are fictional, and every case is staged by our team."
+   },
+   {
+    "say": "Raat Rescue Ops. No report left behind."
+   }
+  ]
  }
 ]

@@ -26,7 +26,7 @@ const CARD_CSS = `body{margin:0;width:1280px;height:800px;background:radial-grad
   h1{font-size:64px;margin:0 0 18px;letter-spacing:-1px} .dot{color:#f5a524} p{font-size:26px;color:#aab6cc;margin:8px 0;max-width:980px;line-height:1.35}
   .row{display:flex;gap:28px;margin:34px 0} .n{background:#16223b;border:1px solid #2a3a5c;border-radius:16px;padding:22px 28px;flex:1}
   .n b{display:block;font-size:52px;color:#f5a524} .n.g b{color:#3ddc97} .n span{font-size:20px;color:#aab6cc}
-  .src{font-size:16px;color:#6f7d96;margin-top:26px} .svc{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0}
+  .src{font-size:16px;color:#6f7d96;margin-top:26px} .cast .n b{font-size:40px} .cast em{display:block;font-style:normal;color:#e8edf7;font-size:21px;font-weight:600;margin:4px 0 8px} .svc{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0}
   .svc span{background:#16223b;border:1px solid #2a3a5c;border-radius:999px;padding:10px 18px;font-size:21px}`
 const cards = {
   '01-problem': `<h1><span class="dot">●</span> Raat Rescue Ops</h1><p>The control room for Delhi's cold-night rescue.</p>
@@ -34,6 +34,12 @@ const cards = {
     <div class="n"><b>204</b><span>unidentified bodies found on Delhi's streets, 1 Dec 2025 to 6 Jan 2026</span></div>
     <div class="n"><b>15</b><span>rescue teams for the whole city, 10 pm to 4 am</span></div></div>
     <p class="src">Sources: DUSIB nightly occupancy reports (our sum, 382 shelters); Delhi Police ZIPNET via The Patriot, 12 Jan 2026; DUSIB Winter Action Plan 2025-26 via PTI.</p>`,
+  '01-cast': `<h1>Who uses it</h1><div class="row cast">
+    <div class="n"><b>Riya</b><span><em>Reports</em> Anyone who sees someone in the cold: a passer-by or an NGO volunteer. A web page, no app, no login.</span></div>
+    <div class="n"><b>Rohan</b><span><em>Control room</em> The night coordinator, DUSIB or partner-NGO staff. A person decides; the AI only suggests.</span></div>
+    <div class="n"><b>Suresh</b><span><em>Van crew</em> Takes a case, gets a shelter with real road times, logs pickup or refusal.</span></div>
+    <div class="n"><b>Meena</b><span><em>Shelter</em> Sees who is coming, says yes or "full", confirms arrival.</span></div></div>
+    <p class="src">Characters are fictional. Every case in this demo is staged by Team FrostByte.</p>`,
   '09-aws': `<h1>Serverless on AWS</h1><div class="svc">${['AWS Lambda', 'Amazon API Gateway', 'Amazon Cognito', 'Amazon S3',
     'Amazon Bedrock', 'Amazon Rekognition', 'Amazon Transcribe', 'Amazon Polly', 'Amazon Location Service', 'Amazon EventBridge Scheduler',
     'AWS SAM', 'AWS Amplify Hosting', 'GitHub Actions (OIDC)'].map((s) => `<span>${s}</span>`).join('')}</div>
