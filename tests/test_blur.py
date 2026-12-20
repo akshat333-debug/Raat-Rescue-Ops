@@ -4,6 +4,7 @@ import io
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 import boto3
 from moto import mock_aws
@@ -50,6 +51,19 @@ class BlurTest(unittest.TestCase):
 
     def stored(self):
         return Image.open(io.BytesIO(self.s3.get_object(Bucket="rro-data", Key="uploads/photo/a.jpg")["Body"].read()))
+
+    def test_transcribe_failure_still_processes_typed_report(self):
+        app = self.app
+        cid = app.S.create_case({"text": "injured", "audio_key": "sample", "landmark": "Test",
+                                 "lat": 28.6, "lon": 77.2}, "t")["case_id"]
+        with patch.object(app, "transcribe", side_effect=TimeoutError()), patch.object(app, "MODEL", object()), \
+                patch.object(app, "tonight_min_c", return_value=12), patch.object(app.extract, "extract") as extract:
+            extract.return_value = app.extract.Intake(flags=["injured"])
+            app.handler({"case_id": cid}, None)
+            extract.assert_called_once_with("injured", app.MODEL)
+        case = app.S.get_case(cid)
+        self.assertTrue(case["call_112"])
+        self.assertTrue(case["enrich_error"])
 
     def test_a_face_is_blurred_in_place_and_the_rest_left_sharp(self):
         self.app.REKOGNITION = FakeRekognition([{"Left": 0.0, "Top": 0.0, "Width": 0.25, "Height": 0.5}])

@@ -5,6 +5,7 @@ Usage: python3 pipeline/analyze_overflow.py data/history_2026-12-17.csv
 import csv, json, math, os, sys
 from collections import Counter, defaultdict
 from datetime import date
+from statistics import median
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
 
@@ -35,9 +36,9 @@ SAME_SITE_KM = 0.15  # closer than this = same compound (e.g. sibling tents)
 
 
 def main():
-    caps, coords, nights = load(sys.argv[1])
     meta = {r["code"]: r for r in csv.DictReader(open(os.path.join(ROOT, "shelters_geo.csv")))}
     split = json.load(open(os.path.join(ROOT, "split.json")))
+    caps, coords, nights = load(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, split["source"]))
     days = [date.fromisoformat(d) for d in split["warmup"] + split["dev"]]
 
     cases = []
@@ -82,11 +83,15 @@ def main():
 
     # citywide picture per night: excess people vs spare beds, all and by purpose
     print("\nper night: excess people | spare beds (reporting shelters) | non-reporting shelters")
-    for t in days[-7:]:
+    spare, reporting = [], []
+    for t in days:
         rep = [c for c, s in nights.items() if t in s]
         ex = sum(max(0, nights[c][t] - caps[c]) for c in rep)
         sp = sum(max(0, caps[c] - nights[c][t]) for c in rep)
+        spare.append(sp)
+        reporting.append(len(rep))
         print(f"  {t}: {ex:4d} | {sp:5d} | {len(caps) - len(rep)}")
+    print(f"{len(days)} nights, {min(reporting)}-{max(reporting)} reporting shelters, median spare beds: {median(spare)}")
     print("\npurposes citywide:", Counter(m["purpose"] for m in meta.values()))
 
 

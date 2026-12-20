@@ -33,7 +33,10 @@ def valid_proposals(proposals, cases, vans=()):
     # the model may write "#c23746" (as shown on screen) and "Van\u20117" (a non-breaking hyphen): accept both
     def ref(x):
         x = str(x or "").strip().lstrip("#").lower()
-        return next((k for k in by_id if x and k.startswith(x)), x)
+        if x in by_id:
+            return x
+        matches = [k for k in by_id if len(x) == 6 and k.startswith(x)]
+        return matches[0] if len(matches) == 1 else None
     out = []
     for p in proposals:
         p = {**p, "case_id": ref(p.get("case_id")), "of": ref(p.get("of")),
@@ -47,6 +50,8 @@ def valid_proposals(proposals, cases, vans=()):
         to = ACTIONS.get(p.get("action"))
         if not c or not to or c["state"] not in store.ALLOWED_FROM[to]:
             continue
+        if p["action"] == "release" and c["state"] not in ("claimed", "en_route"):
+            continue
         if to == "duplicate" and (p.get("of") not in by_id or p.get("of") == c["case_id"]):
             continue
         out.append({"case_id": c["case_id"], "action": p["action"], "to": to, "reason": str(p.get("reason") or "")[:200],
@@ -55,6 +60,15 @@ def valid_proposals(proposals, cases, vans=()):
 
 
 RANK = {"urgent": 0, "high": 1, "normal": 2}
+
+
+def board_answer(answer, cases):
+    # Dispatch status comes from stored cases, never model prose.
+    if not re.search(r"\b(van|assign|dispatch|sent\b|send|en.route|on (its|the) way|allocat|deploy)", answer, re.I):
+        return answer
+    waiting = [c for c in cases if c["state"] in store.CLAIMABLE]
+    urgent = sum(c.get("priority") == "urgent" for c in waiting)
+    return f"{len(waiting)} waiting for a van, {urgent} urgent. Review the board before confirming a proposal."
 
 
 def van_pairs(cases, vans):

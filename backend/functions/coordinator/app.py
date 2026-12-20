@@ -28,8 +28,8 @@ Actions you may propose: release (a van holds a claimed or en_route case with no
 cancel (a report that is not real or no longer needed), duplicate (same people as another open case; give its id in `of`).
 Only propose with a clear reason from the data. Never invent cases or numbers.
 Which van goes to which waiting case is decided by code, not by you: call list_vans; each free van shows the case code
-picked for it in send_to (already offered to the coordinator as a button). Say those pairs in the answer exactly as given;
-a waiting case not in any send_to has no free van yet. Never propose assign yourself.
+picked for it in send_to (already offered to the coordinator as a button). Do not narrate van status or assignments. The app displays proposals separately.
+Focus on the question, urgency and wait time. Never propose assign yourself.
 States: reported/triaged = waiting for a van; claimed/en_route = a van has it; picked_up/rerouted = person is in the van;
 refused = the person said no; recheck_scheduled = refused on a cold night, a timer puts it back in the queue by itself,
 so it needs no action; denied_at_shelter = the shelter said no and no other suitable shelter was found."""
@@ -95,7 +95,9 @@ def ask(question):
     agent = Agent(model=_model(), system_prompt=AGENT_PROMPT, tools=[list_open_cases, list_vans, propose], callback_handler=None)
     answer = str(agent(question[:500])).strip()
     own = [p for p in ops.valid_proposals(proposed, cases, vans) if p["action"] != "assign"]
-    return {"answer": answer, "proposals": pairs + own}
+    for p in own:
+        p["reason"] = ops.board_answer(p["reason"], cases)
+    return {"answer": ops.board_answer(answer, cases), "proposals": pairs + own}
 
 
 def morning_report(now=None):

@@ -24,7 +24,7 @@ const ROLES = [
 ]
 // next step a crew can take from each state (rules live in backend/shared/store.py)
 const CREW_NEXT = { claimed: { to: 'en_route', label: 'On the way' }, en_route: { to: 'picked_up', label: 'Picked up' } }
-const VAN_BUSY = ['claimed', 'en_route', 'picked_up', 'rerouted'] // a van holding one of these is busy with it
+const VAN_BUSY = ['claimed', 'en_route', 'picked_up', 'rerouted', 'denied_at_shelter'] // a van holding one of these is busy with it
 const GIVE_BACK_REASONS = ['van is full', 'van broke down', 'too far for us', 'other']
 const NOT_THERE_REASONS = ['nobody at the spot', 'someone else helped them', 'other']
 const REFUSAL_REASONS = ['afraid of theft', 'fights or safety at shelter', 'wants to stay with belongings', 'shelter was full before', 'other']
@@ -37,7 +37,7 @@ const RAIL_AT = { reported: 0, triaged: 0, claimed: 1, en_route: 2, refused: 2, 
 const SIDE_NOTE = {
   refused: 'Refused to come',
   recheck_scheduled: 'Refused on a cold night: back in the queue 2 h after',
-  denied_at_shelter: 'Shelter said no and no other suitable shelter was found: control room to decide',
+  denied_at_shelter: 'Shelter declined. Retry the search or contact the control room.',
   rerouted: 'Shelter said no: sent to the next one',
 }
 
@@ -105,7 +105,7 @@ function Freshness({ at }) {
   return (
     <p className={stale ? 'fresh stale' : 'fresh'} role="status">
       <span className="lamp-dot" aria-hidden="true" />
-      {stale ? `Connection lost: showing the board from ${s < 120 ? `${s} s` : `${Math.round(s / 60)} min`} ago` : 'Live'}
+      {stale ? `Connection lost: showing the board from ${s < 120 ? `${s} s` : `${Math.round(s / 60)} min`} ago` : `Live · ${new Date(at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`}
     </p>
   )
 }
@@ -178,7 +178,7 @@ function NearShelters({ pos }) {
       <ul>
         {list.map((s) => (
           <li key={s.shelter_id}>
-            <span><strong>{s.name}</strong><small>{T.nearLine(s.km.toFixed(1), s.spare_beds, s.purpose)}</small></span>
+            <span><strong>{s.name}</strong><small>{T.nearLine(s.km.toFixed(1), s.spare_beds, s.purpose)} · {s.night_date}</small></span>
             <a className="button" href={directions(s)} target="_blank" rel="noreferrer"><Navigation size={16} /> {T.go}</a>
           </li>
         ))}
@@ -227,42 +227,88 @@ function Track({ id, onDone }) {
   const [t, setT] = useState(null)
   const [why, setWhy] = useState(null) // withdraw picker: null closed, else the chosen reason key
   const [err, setErr] = useState('')
+  const [lookupError, setLookupError] = useState(null)
+  const [checked, setChecked] = useState(0)
+  const [now, setNow] = useState(Date.now)
+  const [online, setOnline] = useState(navigator.onLine)
+  const [retry, setRetry] = useState(0)
   const over = TRACK_CLOSED.includes(t?.state)
   useEffect(() => {
     if (over) return // a closed report never changes again
-    const get = () => document.hidden || api(`/track/${id}`).then(setT, () => setT((x) => x || { state: 'reported' }))
+    let request = 0
+    const get = async () => {
+      if (document.hidden) return
+      const current = ++request
+      try {
+        const status = await api(`/track/${id}`)
+        if (current === request) {
+          setChecked(Date.now())
+          setT(status)
+          setLookupError(null)
+        }
+      } catch (e) {
+        if (current === request) setLookupError(e)
+      }
+    }
     get()
     const i = setInterval(get, 10000)
+    const tick = setInterval(() => setNow(Date.now()), 5000)
     const off = onCase(id, get)
-    return () => { clearInterval(i); off() }
-  }, [id, over])
-  if (!t) return <section className="tracker" role="status"><p className="muted"><Loader2 className="spin" size={18} /> {T.checking}</p></section>
+    const connection = () => { setOnline(navigator.onLine); if (navigator.onLine) get() }
+    addEventListener('offline', connection)
+    addEventListener('online', connection)
+    document.addEventListener('visibilitychange', connection)
+    return () => {
+      request++
+      clearInterval(i)
+      clearInterval(tick)
+      off()
+      removeEventListener('offline', connection)
+      removeEventListener('online', connection)
+      document.removeEventListener('visibilitychange', connection)
+    }
+  }, [id, over, retry])
+  const stamp = (value) => new Date(value).toLocaleString(T.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST'
+  const stale = !online || lookupError || (checked && now - checked > 20000)
+  const refresh = <button onClick={() => setRetry((n) => n + 1)}>{T.retry}</button>
+  if (lookupError?.status === 404 || !t) return (
+    <section className="tracker" role="status">
+      <p>{!online ? T.offline : lookupError?.status === 404 ? T.fail[404] : lookupError ? T.unavailable : T.checking}</p>
+      {refresh} <button onClick={onDone}>{T.back}</button>
+    </section>
+  )
   const state = t.state
   const at = TRACK_AT.findIndex((s) => s.includes(state))
-  const closed = ['delivered', 'cancelled', 'duplicate'].includes(state)
+  const closed = over
   const withdraw = () => api(`/track/${id}/withdraw`, { method: 'POST', body: { reason: STR.en.withdrawReasons[why] } })
-    .then(() => { setWhy(null); setT({ ...t, state: 'cancelled' }) }, (e) => { setWhy(null); setErr(said(T, e)) })
+    .then(() => { setWhy(null); setRetry((n) => n + 1) }, (e) => { setWhy(null); setErr(said(T, e)) })
   return (
     <motion.section className={`tracker ${state}`} role="status" {...rise}>
       <header>
-        <h2>{state === 'delivered' ? T.safe : closed ? T.closed : T.onIt}</h2>
+        <h2>{T.status[state] || stageOf(T, state)}</h2>
         <span className="id">{short(id)}</span>
       </header>
+      {t.updated_at && <time dateTime={t.updated_at}>{stamp(t.updated_at)}</time>}
+      {!closed && <div className={stale ? 'side' : 'hint'}>
+        <strong>{!online ? T.offline : stale ? T.stale : T.live}</strong>
+        <div>{T.checked} {stamp(checked)}</div>
+        {!!stale && refresh}
+      </div>}
       {T.side[state] && <p className="side">{T.side[state]}</p>}
-      <ol className="steps">
+      {at >= 0 && <ol className="steps">
         {T.steps.map((title, i) => (
           <li key={i} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
             <span className="lamp-dot" aria-hidden="true">{i < at && <Check size={12} strokeWidth={3} />}</span>
             <div>
-              <strong>{title}</strong>
-              {i === at && <p>{typeof T.stepText[i] === 'function' ? T.stepText[i](t.shelter) : T.stepText[i]}</p>}
+              <strong>{title}{i === at && !closed && !T.side[state] && ` · ${T.current}`}</strong>
+              {i <= at && t.times?.[TRACK_AT[i][0]] && <time dateTime={t.times[TRACK_AT[i][0]]}>{stamp(t.times[TRACK_AT[i][0]])}</time>}
+              {i === at && !T.side[state] && <p>{typeof T.stepText[i] === 'function' ? T.stepText[i](t.shelter) : T.stepText[i]}</p>}
             </div>
           </li>
         ))}
-      </ol>
+      </ol>}
       {!closed && (
         <>
-          <p className="hint live-dot">{T.live}</p>
           {at === 0 && <p className="muted small">{T.waitTips}</p>}
           <p className="muted small">{T.stayNear} <a href="tel:112">112</a>.</p>
         </>
@@ -292,7 +338,7 @@ function Track({ id, onDone }) {
 
 function Stats({ cases, at }) {
   const waiting = cases.filter((c) => ['reported', 'triaged'].includes(c.state))
-  const oldest = waiting.reduce((m, c) => Math.max(m, at - new Date(c.updated_at)), 0)
+  const oldest = waiting.reduce((m, c) => Math.max(m, at - new Date(c.created_at)), 0)
   const tiles = [
     ['Open', cases.length], ['Urgent', cases.filter((c) => c.priority === 'urgent').length],
     ['Waiting', waiting.length], ['In a van', cases.filter((c) => VAN_BUSY.includes(c.state)).length],
@@ -310,7 +356,7 @@ const RANK = { urgent: 0, high: 1, normal: 2 }
 const byPriority = (a, b) => (RANK[a.priority] ?? 3) - (RANK[b.priority] ?? 3) || a.created_at.localeCompare(b.created_at)
 const short = (id) => '#' + id.slice(0, 6)
 // a case a van holds with no change for an hour: someone should ask the van or the shelter
-const stuck = (c) => ['claimed', 'en_route', 'picked_up', 'rerouted'].includes(c.state) && Date.now() - new Date(c.updated_at) > 3600000
+const stuck = (c) => VAN_BUSY.includes(c.state) && Date.now() - new Date(c.updated_at) > 3600000
 const directions = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`
 const ago = (iso) => {
   const m = Math.round((Date.now() - new Date(iso)) / 60000)
@@ -431,6 +477,7 @@ function Spotter() {
   const [reports, setReports] = useState(loadReports)
   const [err, setErr] = useState('')
   const [choices, setChoices] = useState(null) // Delhi places matching the typed landmark; the spotter picks one
+  const [draft, setDraft] = useState(null)
   const [queued, setQueued] = useState([]) // reports made with no signal, still on this phone
   useEffect(() => { // send them whenever the phone is back online
     let running = false
@@ -441,12 +488,18 @@ function Spotter() {
         const items = await waiting()
         setQueued(items)
         for (const it of items) {
+          if (it.review || (it.body.landmark && it.body.lat == null)) continue
           try {
             await deliver(it)
             remember(setReports, it)
           } catch (e) {
-            if (offline(e) || e.status !== 400) break // try again later; a 400 will never succeed
+            if (offline(e)) break
+            if (e.status === 400) {
+              await keep({ ...it, review: true })
+              setQueued((q) => q.map((x) => x.case_id === it.case_id ? { ...x, review: true } : x))
+            }
             setErr(said(T, e))
+            continue
           }
           await drop(it.case_id)
           setQueued((q) => q.filter((x) => x.case_id !== it.case_id))
@@ -479,7 +532,7 @@ function Spotter() {
       if (!found.length) setErr(T.noPlace)
       setChoices(found.length ? found : null)
     } catch (e2) {
-      if (offline(e2)) return send({ landmark: landmark.trim() }) // no signal: the API places it when it arrives
+      if (offline(e2)) return send({ landmark: landmark.trim() })
       setErr(said(T, e2))
     }
     setBusy(false)
@@ -488,19 +541,26 @@ function Spotter() {
     setBusy(true)
     setErr('')
     try {
-      const item = { case_id: crypto.randomUUID().replaceAll('-', ''), at: new Date().toISOString(),
+      const item = { case_id: draft || crypto.randomUUID().replaceAll('-', ''), at: new Date().toISOString(),
         what: (text.trim() || landmark.trim()).slice(0, 40), body: { ...where, text, actor: 'spotter' }, voice,
         photo: photo && await stripped(photo), tags: photo && { photo_taken_at: tags.taken_at, photo_lat: tags.lat, photo_lon: tags.lon } }
       try {
-        await deliver(item)
-        remember(setReports, item)
-        localStorage.setItem('rro-track', item.case_id)
-        setDone(item.case_id)
+        if (where.landmark && where.lat == null) item.review = true
+        else await deliver(item)
+        if (item.review) {
+          await keep(item)
+        } else {
+          if (draft) await drop(draft)
+          remember(setReports, item)
+          localStorage.setItem('rro-track', item.case_id)
+          setDone(item.case_id)
+        }
       } catch (e2) {
         if (!offline(e2)) throw e2
         await keep(item) // no signal: the phone keeps it and sends it itself (outbox effect above)
-        setQueued((q) => [...q, item])
       }
+      setQueued(await waiting())
+      setDraft(null)
       setText('')
       setLandmark('')
       setPhoto(null)
@@ -513,7 +573,7 @@ function Spotter() {
     setBusy(false)
   }
   const toggle = <button type="button" className="lang" lang={lang === 'en' ? 'hi' : 'en'} onClick={() => { const l = lang === 'en' ? 'hi' : 'en'; localStorage.setItem('rro-lang', l); setLang(l) }}>{T.switchTo}</button>
-  if (done) return <Lang.Provider value={T}>{toggle}<Track id={done} onDone={() => { localStorage.removeItem('rro-track'); setDone(null) }} />{reports.length > 1 && <MyReports reports={reports.filter((r) => r.id !== done)} onOpen={(id) => { localStorage.setItem('rro-track', id); setDone(id) }} />}</Lang.Provider>
+  if (done) return <Lang.Provider value={T}>{toggle}<p className="side">{T.demo}</p><Track key={done} id={done} onDone={() => { localStorage.removeItem('rro-track'); setDone(null) }} />{reports.length > 1 && <MyReports reports={reports.filter((r) => r.id !== done)} onOpen={(id) => { localStorage.setItem('rro-track', id); setDone(id) }} />}</Lang.Provider>
   const located = landmark.trim() || pos
   const where = landmark.trim() ? T.usingLandmark : pos ? T.usingGps : pos === false ? T.gpsOff : T.finding
   return (
@@ -522,20 +582,35 @@ function Spotter() {
       {toggle}
       <motion.div className="hero" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         <h2>{T.title}</h2>
-        <p>{T.lede}</p>
+        <p className="side">{T.demo}</p>
       </motion.div>
+      <a className="sos" href="tel:112"><Phone size={18} /> {T.sos} <strong>{T.sosCall}</strong></a>
       {queued.length > 0 && (
         <section className="my-reports outbox" role="status" aria-label={T.queuedTitle}>
           <h3><CloudOff size={16} /> {T.queuedTitle}</h3>
           <p className="hint">{T.queuedNote}</p>
-          {queued.map((q) => <p key={q.case_id} className="mine"><strong>{q.what || '…'}</strong></p>)}
+          {queued.map((q) => (
+            <div key={q.case_id}>
+              <strong>{q.what || '…'}</strong>
+              {(q.review || (q.body.landmark && q.body.lat == null)) && (
+                <>
+                  <p className="hint">{T.editNote}</p>
+                  <button type="button" disabled={busy || !!draft || !!text || !!landmark || !!voice || !!photo} onClick={() => {
+                    setDraft(q.case_id)
+                    setText(q.body.text || '')
+                    setLandmark(q.body.landmark || '')
+                    setVoice(q.voice)
+                    setPhoto(q.photo)
+                    setTags({ taken_at: q.tags?.photo_taken_at, lat: q.tags?.photo_lat, lon: q.tags?.photo_lon })
+                    document.getElementById('landmark')?.focus()
+                  }}>{T.review}</button>
+                </>
+              )}
+            </div>
+          ))}
         </section>
       )}
       <MyReports reports={reports} onOpen={(id) => { localStorage.setItem('rro-track', id); setDone(id) }} />
-      <Tonight />
-      <NearShelters pos={pos} />
-      <a className="sos" href="tel:112"><Phone size={18} /> {T.sos} <strong>{T.sosCall}</strong></a>
-
       <fieldset className="step">
         <legend><span className="num">1</span> {T.who}</legend>
         <textarea id="desc" aria-label={T.who} value={text} onChange={(e) => setText(e.target.value)} rows={3}
@@ -601,6 +676,8 @@ function Spotter() {
         </div>
       )}
       {err && <p role="alert" className="error"><AlertTriangle size={16} /> {err}</p>}
+      <Tonight />
+      <NearShelters pos={pos} />
     </form>
     </Lang.Provider>
   )
@@ -679,10 +756,12 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
       <header>
         <span className="prio">{c.priority || 'new'}</span>
         <span className="id">{short(c.case_id)}</span>
-        <span className="time"><Clock size={13} /> {ago(c.created_at)}</span>
+        <span className="time"><Clock size={15} /> {['reported', 'triaged'].includes(c.state) ? 'Waiting · ' : 'Reported '}{ago(c.created_at)}</span>
       </header>
       <h3 className="place"><MapPin size={17} /> {place}</h3>
-      <p className="said">{c.text || c.transcript || 'Voice note, being transcribed'}</p>
+      <p className="said">{c.text || c.transcript || (c.audio_key && !c.enrich_error && !c.priority ? 'Transcribing voice note…' : 'No description available')}</p>
+      {c.intake_pending && (c.intake_retry || c.intake_retried) && <p className="side">Intake delayed. Check details manually.</p>}
+      {c.enrich_error && <p className="side">Intake incomplete. Check the report and priority manually.</p>}
       {c.transcript && c.text && <p className="heard">Heard: {c.transcript}</p>}
       {c.state !== 'reported' && <Who c={c} />}
       <Rail key={c.state} state={c.state} />
@@ -693,16 +772,17 @@ function CaseCard({ c, actions, onFocus, focused, role }) {
         </ul>
       )}
       {stuck(c) && <p className="stuck"><AlertTriangle size={15} /> No update for {ago(c.updated_at).replace(' ago', '')}</p>}
-      {c.state === 'picked_up' && role !== 'caretaker' && <p className="muted small">The shelter confirms arrival on its screen.</p>}
+      {c.state === 'picked_up' && c.destination && role !== 'caretaker' && <p className="muted small">The shelter confirms arrival on its screen.</p>}
       {['refused', 'recheck_scheduled'].includes(c.state) && c.recheck_note && (
         <p className="muted small">{c.recheck_note}{c.blanket_given ? '. Blanket given.' : ''}</p>
       )}
+      {c.destination && !hasHold(c) && c.destination.spare_beds == null && <p className="side">Bed count unknown. Confirm space before travelling.</p>}
       {c.destination && !['refused', 'recheck_scheduled'].includes(c.state) && (
         <div className="ticket">
           <div>
-            <small>Going to</small>
+            <small>{hasHold(c) ? `${c.hold.count} held until ${new Date(c.hold.until * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute:'2-digit' })} IST` : 'Suggested · no active hold'}</small>
             <strong>{c.destination.name}</strong>
-            <span className="muted small">DUSIB no. {c.destination.shelter_id}, {c.destination.spare_beds ?? 'unknown'} spare beds
+            <span className="muted small">{c.destination.purpose} · DUSIB no. {c.destination.shelter_id}, {c.destination.spare_beds ?? 'unknown'} spare at search
               {c.destination.night_date && ` (count of ${c.destination.night_date})`}</span>
             {c.backup && <span className="muted small">Backup: {c.backup.name} (no. {c.backup.shelter_id}), {mins(c.backup.road_minutes)} min</span>}
           </div>
@@ -778,7 +858,7 @@ function SendVan({ vans, cases, onSend }) {
   const free = [...vans].sort((a, b) => load(a) - load(b))
   const [van, setVan] = useState('')
   if (!vans.length) return null
-  if (!open) return <button onClick={() => { setVan(free[0]); setOpen(true) }}><Truck size={16} /> Send a van</button>
+  if (!open) return <button className="primary" onClick={() => { setVan(free[0]); setOpen(true) }}><Truck size={16} /> Send a van</button>
   return (
     <motion.fieldset className="reason" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
       <legend>Which van?</legend>
@@ -812,45 +892,61 @@ function Hear({ caseId, onError }) {
 const ASK_EXAMPLES = ['Which cases need attention right now?', 'Which cases have waited too long?', 'Any duplicates?']
 
 function Assistant({ act, send, cases, onFocus }) {
+  const [sending, setSending] = useState(false)
+  const [notice, setNotice] = useState('')
   const [q, setQ] = useState(ASK_EXAMPLES[0])
   const [out, setOut] = useState(null)
   const [busy, setBusy] = useState(false)
   async function ask(e, question = q) {
     e?.preventDefault()
     setBusy(true)
+    setOut(null)
+    setNotice('')
     setOut(await api('/agent', { method: 'POST', body: { question } }).catch((err) => ({ answer: err.message, proposals: [] })))
     setBusy(false)
   }
   // a send runs the same claim-then-find-shelter as the board's Send a van; a proposal leaves the list only if it worked
-  const confirm = (p) => (p.action === 'assign' ? send({ case_id: p.case_id }, p.crew_id)
-    : act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of }))
-    .then((ok) => ok !== false && setOut((o) => ({ ...o, proposals: o.proposals.filter((x) => x !== p) })))
+  async function confirm(p) {
+    setSending(true)
+    const ok = p.action === 'assign' ? await send({ case_id: p.case_id }, p.crew_id)
+      : await act(`/cases/${p.case_id}/transition`, { to: p.to, reason: p.reason, of: p.of })
+    setSending(false)
+    if (ok === false) return
+    setNotice(p.action === 'assign' ? `${p.crew_id} assigned to ${short(p.case_id)}.` : 'Updated. Check the board for current status.')
+    setOut(null)
+  }
+  const proposals = out?.proposals.filter((p) => cases.some((c) => c.case_id === p.case_id &&
+    (p.action !== 'assign' || ['reported', 'triaged'].includes(c.state))) &&
+    (p.action !== 'assign' || !cases.some((c) => c.crew_id === p.crew_id && VAN_BUSY.includes(c.state)))) || []
   const byShort = (s) => cases.find((c) => c.case_id.startsWith(s.slice(1)))
   return (
     <section className="panel">
       <h2><Bot size={20} /> Ask the assistant</h2>
-      <p className="muted small">It reads the open cases and suggests. Nothing changes until you confirm.</p>
+      <p className="muted small">Suggestions only. Send a van to confirm an assignment.</p>
       <form onSubmit={ask} className="ask">
         <input aria-label="Question" value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} />
-        <button className="primary" disabled={busy || !q.trim()} aria-label="Ask">{busy ? <Loader2 size={18} className="spin" /> : <Send size={18} />}</button>
+        <button className="primary" disabled={sending || busy || !q.trim()} aria-label="Ask">{busy ? <Loader2 size={18} className="spin" /> : <Send size={18} />}</button>
       </form>
       <div className="examples">
-        {ASK_EXAMPLES.map((x) => <button type="button" key={x} className="chip" disabled={busy} onClick={() => { setQ(x); ask(null, x) }}>{x}</button>)}
+        {ASK_EXAMPLES.map((x) => <button type="button" key={x} className="chip" disabled={sending || busy} onClick={() => { setQ(x); ask(null, x) }}>{x}</button>)}
       </div>
       {busy && <p className="muted small thinking">Reading the open cases…</p>}
       {out && !busy && (
         <motion.p className="answer" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          {out.answer.split(/(#[0-9a-f]{6})/).map((part, i) => {
+          {(out.proposals.some((p) => p.action === 'assign') && /assign|dispatched|sent|on the way/i.test(out.answer)
+            ? 'Review the suggested dispatches below. Nothing has been sent.' : out.answer).split(/(#[0-9a-f]{6})/).map((part, i) => {
             const c = i % 2 && byShort(part)
             return c ? <button key={i} className="link inline" onClick={() => onFocus(c)}>{part}</button> : part
           })}
         </motion.p>
       )}
+      {notice && <p role="status">{notice}</p>}
+      {proposals.length > 0 && <h3 className="side">Pending confirmation</h3>}
       <AnimatePresence>
-        {out?.proposals.map((p) => (
+        {proposals.map((p) => (
           <motion.div key={p.case_id + p.action} className="proposal" {...rise}>
             <p><strong>{p.action}</strong> {short(p.case_id)}{p.of && `, same as ${short(p.of)}`}{p.crew_id && ` to ${p.crew_id}`}: {p.reason}</p>
-            <button className="primary" type="button" onClick={() => confirm(p)}>
+            <button className="primary" type="button" disabled={sending} onClick={() => confirm(p)}>
               <Check size={16} /> {p.action === 'assign' ? `Send ${p.crew_id}` : `Confirm ${p.action}`}
             </button>
           </motion.div>
@@ -945,11 +1041,11 @@ function Beds({ sid, onSaved }) {
   const save = (e) => {
     e.preventDefault()
     api(`/shelters/${sid}/beds`, { method: 'POST', body: { spare_beds: Number(n) } })
-      .then((r) => { onSaved(r); setN(''); setMsg(`Saved. Vans are sent using ${r.spare_beds} free beds tonight.`) }, (e2) => setMsg(e2.message))
+      .then((r) => { onSaved(r); setN(''); setMsg(`Saved. ${r.spare_beds} available after holds.`) }, (e2) => setMsg(e2.message))
   }
   return (
     <form className="beds-now" onSubmit={save}>
-      <label htmlFor="beds">Free beds now</label>
+      <label htmlFor="beds">Free beds before incoming holds</label>
       <input id="beds" type="number" inputMode="numeric" min="0" max="500" value={n} onChange={(e) => setN(e.target.value)} />
       <button className="primary" disabled={n === ''}>Save</button>
       {msg && <p role="status" className="muted small">{msg}</p>}
@@ -1064,18 +1160,56 @@ function MyShelter({ value, onChange, assign, busy = [] }) {
   )
 }
 
+const hasHold = (c) => c.hold?.until * 1000 > Date.now()
+
+function BedCheck({ c, reload }) {
+  const [count, setCount] = useState(c.count || '')
+  const [purpose, setPurpose] = useState(c.crew_purpose || c.destination?.purpose || '')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const matches = c.destination && purpose === c.destination.purpose
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await api(`/cases/${c.case_id}/${e.nativeEvent.submitter?.value === 'search' ? 'destination' : 'confirm'}`,
+        { method: 'POST', body: { count: Number(count), purpose, shelter_id: c.destination?.shelter_id } })
+      await reload()
+    } catch (err) { setError(err.message) }
+    finally { setBusy(false) }
+  }
+  return (
+    <form className="bed-check" onSubmit={submit}>
+      <strong>Check group size and shelter eligibility</strong>
+      <label>People<input required type="number" min="1" max="6" value={count} onChange={(e) => setCount(e.target.value)} /></label>
+      <label>Shelter type<select required value={purpose} onChange={(e) => setPurpose(e.target.value)}>
+        <option value="">Select type</option>
+        {['General', 'Women', 'Families', 'Children', 'Drug addicts', 'Recovery Shelter', 'Disabled Person'].map((p) => <option key={p}>{p}</option>)}
+      </select></label>
+      <div className="actions">
+        {matches && <button disabled={busy} className="primary" value="confirm">Confirm &amp; hold for 1 h</button>}
+        <button disabled={busy} value="search">Find shelter</button>
+      </div>
+      {error && <p role="alert" className="side">{error}</p>}
+    </form>
+  )
+}
+
 function Board({ role, user }) {
   const { cases, at, loaded, error, setError, reload, toasts } = useCases()
   const crew = user.name
   const act = (path, body) => api(path, { method: 'POST', body })
     .then(reload, (e) => { setError(e.message); return false })
   const [route, setRoute] = useState(null)
+  const [mapOpen, setMapOpen] = useState(() => matchMedia('(min-width: 960px)').matches)
   const [focus, setFocus] = useState(null)
   const [tab, setTab] = useState('cases')
   const showOnMap = (c) => {
+    setMapOpen(true)
     setFocus({ ...c, at: Date.now() })
     setTab('cases')
-    if (matchMedia('(max-width: 959px)').matches) document.querySelector('.stage-map')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' })
+    if (matchMedia('(max-width: 959px)').matches) return requestAnimationFrame(() => document.querySelector('.stage-map')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }))
     setTimeout(() => document.getElementById(`case-${c.case_id}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'nearest' }), 50)
   }
   const isCoord = user.groups.includes('coordinator')
@@ -1093,12 +1227,20 @@ function Board({ role, user }) {
   useEffect(() => { if (role === 'coordinator') loadVans() }, [role, loadVans])
   // a van takes it for itself; the control room names the van (the API checks it is a real van login)
   const claim = (c, van = crew) => api(`/cases/${c.case_id}/claim`, { method: 'POST', body: { crew_id: van } })
-    .then(() => findShelter(c).catch((e) => setError(`${e.message}: tap Find shelter to try again`)))
-    .then(reload)
+    .then(async () => {
+      try { await findShelter(c) }
+      catch (e) {
+        await reload()
+        setError(`${e.message}. Crew can retry with Find shelter.`)
+        return
+      }
+      await reload()
+    })
     // the card moves up to "Your cases": follow it
     .then(() => requestAnimationFrame(() => document.getElementById(`case-${c.case_id}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })),
       (e) => { setError(e.message); return false })
   function planRoute() {
+    if (!navigator.geolocation) return setError('Location unavailable. Check your device settings.')
     const send = (lat, lon) => api(`/crews/${crew}/route`, { method: 'POST', body: { lat, lon, seats: 6 } })
       .then(setRoute, (e) => setError(e.message))
     navigator.geolocation?.getCurrentPosition((p) => send(p.coords.latitude, p.coords.longitude),
@@ -1107,15 +1249,18 @@ function Board({ role, user }) {
   const move = (c, to, extra) => act(`/cases/${c.case_id}/transition`, { to, ...extra })
   const actions = (c) => {
     if (role === 'crew') {
+      const check = <BedCheck key={c.updated_at} c={c} reload={reload} />
       if (['reported', 'triaged'].includes(c.state))
         return user.groups.includes('crew') && <button className="primary" onClick={() => claim(c)}><Truck size={18} /> Take this case</button>
-      if (c.crew_id === crew && ['picked_up', 'rerouted'].includes(c.state) && c.destination)
+      if (c.crew_id === crew && ['picked_up', 'rerouted'].includes(c.state) && c.destination && hasHold(c))
         return <a className="button primary" href={directions(c.destination)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions to {c.destination.name}</a>
+      if (c.crew_id === crew && ['picked_up', 'rerouted', 'denied_at_shelter'].includes(c.state))
+        return check
       if (c.crew_id !== crew || !CREW_NEXT[c.state]) return null
       const next = CREW_NEXT[c.state]
       return (
         <>
-          {!c.destination && <button onClick={() => findShelter(c).then(reload, (e) => setError(e.message))}><House size={16} /> Find shelter</button>}
+          {!hasHold(c) && check}
           <button className="primary" onClick={() => move(c, next.to)}><ChevronRight size={18} /> {next.label}</button>
           <a className="button" href={directions(c)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions</a>
           <Hear caseId={c.case_id} onError={setError} />
@@ -1125,17 +1270,18 @@ function Board({ role, user }) {
         </>
       )
     }
-    if (role === 'caretaker' && ['picked_up', 'rerouted'].includes(c.state))
+    if (role === 'caretaker' && c.destination && ['picked_up', 'rerouted'].includes(c.state))
       return (
         <>
-          <button className="primary" onClick={() => move(c, 'delivered')}><Check size={18} /> Confirm arrival</button>
+          {c.requires_hold && !hasHold(c) && <p className="side">Waiting for the crew to confirm space.</p>}
+          <button className="primary" disabled={c.requires_hold && !hasHold(c)} onClick={() => move(c, 'delivered')}><Check size={18} /> Confirm arrival</button>
           <WithReason label="Can't take" reasons={DENIAL_REASONS} onSend={(b) => move(c, 'denied_at_shelter', b)} />
         </>
       )
     if (role === 'coordinator' && ['claimed', 'en_route'].includes(c.state))
       return <WithReason label="Back to the queue" reasons={['van not answering', 'van needed elsewhere', 'other']} onSend={(b) => move(c, 'triaged', b)} />
     if (role === 'coordinator' && ['picked_up', 'rerouted'].includes(c.state))
-      return <WithReason label="Mark arrived" reasons={['shelter confirmed by phone', 'other']} onSend={(b) => move(c, 'delivered', b)} />
+      return c.requires_hold && !hasHold(c) ? <p className="side">Waiting for crew to confirm space</p> : <WithReason label="Mark arrived" reasons={['shelter confirmed by phone', 'other']} onSend={(b) => move(c, 'delivered', b)} />
     if (role === 'coordinator' && ['refused', 'recheck_scheduled', 'denied_at_shelter'].includes(c.state))
       return <button onClick={() => move(c, 'cancelled')}>Close case</button>
     if (role === 'coordinator' && ['reported', 'triaged'].includes(c.state))
@@ -1156,15 +1302,18 @@ function Board({ role, user }) {
     : role === 'crew' ? 'No open cases. New reports appear here within seconds.' : 'No open cases right now.'
   const mapCases = role === 'caretaker' && mine ? incoming : cases
   const mineNow = cases.filter((c) => c.crew_id === crew && !['reported', 'triaged'].includes(c.state))
+  const activeCount = mineNow.filter((c) => VAN_BUSY.includes(c.state)).length
   const waiting = cases.filter((c) => ['reported', 'triaged'].includes(c.state))
   const list = { actions, onFocus: showOnMap, focusId: focus?.case_id, role }
   return (
-    <div className="stage">
-      <div className="stage-map"><CaseMap cases={mapCases} focus={focus} /></div>
+    <div className={mapOpen ? 'stage' : 'stage queue-only'}>
+      {mapOpen && <div className="stage-map"><CaseMap cases={mapCases} focus={focus} /></div>}
       <section className="sheet">
         <span className="grip" aria-hidden="true" />
         <Toasts items={toasts} />
-        {loaded && <Freshness at={at} />}
+        <div className="board-tools"><strong>Staged demo</strong>{loaded && <Freshness at={at} />}
+          <button aria-expanded={mapOpen} onClick={() => setMapOpen(!mapOpen)}>{mapOpen ? 'Hide map' : 'Show map'}</button>
+        </div>
         {error && <p role="alert" className="error"><AlertTriangle size={16} /> {error} <button className="icon" aria-label="Dismiss" onClick={() => setError('')}><X size={16} /></button></p>}
 
         {role === 'crew' && !user.groups.includes('crew') && (
@@ -1176,18 +1325,18 @@ function Board({ role, user }) {
         {role === 'crew' && user.groups.includes('crew') && (
           <div className="bar">
             <Truck size={20} />
-            <span>Van <strong>{crew}</strong>{mineNow.length > 0 && <small className="muted"> {mineNow.length} on board or on the way</small>}</span>
+            <span>Van <strong>{crew}</strong>{activeCount > 0 && <small className="muted"> {activeCount} on board or on the way</small>}</span>
             <button onClick={planRoute}><Route size={16} /> Plan my route</button>
           </div>
         )}
         {role === 'crew' && route && (
           <ol className="route" aria-label={`Pickup order, ${route.minutes} min by road`}>
-            {route.order.length ? route.order.map((id) => <li key={id}>{short(id)}</li>) : <li>No cases taken yet</li>}
+            {route.order.length ? route.order.map((id) => <li key={id}>{short(id)}</li>) : <li>No pickups on this route</li>}
             {route.order.length > 0 && <li className="total">{Math.round(route.minutes)} min by road</li>}
           </ol>
         )}
         {role === 'crew' && route?.left_for_another_van.length > 0 && (
-          <p className="side">Over 6 seats, leave for another van: {route.left_for_another_van.map(short).join(', ')}</p>
+          <p className="side">Not enough seats. Use Can't go to release these cases for another van: {route.left_for_another_van.map(short).join(', ')}</p>
         )}
 
         {role === 'caretaker' && <MyShelter value={mine} onChange={pickShelter} assign={isCoord}
@@ -1204,7 +1353,7 @@ function Board({ role, user }) {
             {loaded && <Stats cases={cases} at={at} />}
             <LayoutGroup>
               <div className="tabs" role="tablist">
-                {[['cases', 'Cases'], ['assistant', 'Assistant'], ['report', 'Morning report'], ['staff', 'Staff']].map(([id, label]) => (
+                {[['cases', 'Cases'], ['assistant', 'Assistant'], ['report', 'Morning report'], ['staff', 'Staff']].filter(([id]) => id !== 'staff' || user.name !== 'coordinator-1').map(([id, label]) => (
                   <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                     {tab === id && <motion.span layoutId="tab" className="tab-pill" />}
                     <span>{label}</span>
@@ -1251,7 +1400,7 @@ export default function App() {
         <LayoutGroup>
           <nav aria-label="Screen" className="roles">
             {ROLES.map((r) => (
-              <button key={r.id} aria-pressed={role === r.id} onClick={() => setRole(r.id)}>
+              <button key={r.id} aria-label={r.label} aria-pressed={role === r.id} onClick={() => setRole(r.id)}>
                 {role === r.id && <motion.span layoutId="role" className="role-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                 <r.icon size={17} aria-hidden="true" /><span>{r.label}</span>
               </button>
@@ -1266,7 +1415,7 @@ export default function App() {
                   : <Board role={role} user={user} />}
           </motion.main>
         </AnimatePresence>
-        <footer className="demo">Demo build: every case shown is staged by the team.</footer>
+        <footer className="demo">Demo only. No real dispatch.</footer>
       </div>
     </MotionConfig>
   )

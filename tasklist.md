@@ -1,6 +1,6 @@
 # Task list (single source of truth for progress)
 
-**Last updated:** Dec 20, AppSync live updates (D-72), SES morning email (D-73), README without known limits.
+**Last updated:** Dec 20, dispatch safeguards, recovery, dashboard and mobile workflows (D-74).
 **Project:** Raat Rescue Ops (D-16). Plan: `project.md`. Decisions: `decisions.md`.
 **Left (Akshat):** submit before Dec 20 midnight IST. Repo is public, video is up.
 
@@ -68,6 +68,8 @@
 - [x] DEV scored vs keyword baseline; prompt fixes from DEV (D-49)
 
 ## Next: Day 4 (Dec 20)
+- [x] Add shelter holds, crew verification, delayed intake and recheck recovery, CloudWatch dashboard, offline review, tracker times and control-room improvements (D-74)
+- [x] Prepare staged operator exercise in docs/operator-exercise.md
 - [x] Phone layout: 16px inputs (no zoom on focus), 44px buttons, spaced labels. Checked at 375 px on the spotter screen
 - [x] Caretaker picks "My shelter" (kept on the phone): list shows only people heading there, with "N incoming". Not yet seen in a browser (needs a caretaker login); the API still lets any caretaker confirm any case
 - [x] End-to-end demo script written: `docs/demo-script.md` (D-35)

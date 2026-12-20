@@ -32,7 +32,16 @@ class TrackTest(unittest.TestCase):
         body = json.loads(r["body"])
         self.assertEqual(body["state"], "triaged")
         self.assertEqual(body["shelter"], "Raza Bazar")
-        self.assertEqual(set(body), {"state", "shelter", "updated_at"})  # no text, place, photo or crew
+        self.assertEqual(set(body), {"state", "shelter", "updated_at", "times"})  # no text, place, photo or crew
+
+    def test_public_times_exclude_private_notes_and_reset_on_release(self):
+        S = self.app.S
+        cid = S.create_case({}, "t")["case_id"]
+        S.claim_case(cid, "van-7")
+        S.add_note(cid, "sample", "t")
+        self.assertEqual(set(json.loads(self.track(cid)["body"])["times"]), {"reported", "claimed"})
+        S.transition(cid, "triaged", "t")
+        self.assertEqual(set(json.loads(self.track(cid)["body"])["times"]), {"reported", "triaged"})
 
     def test_unknown_or_malformed_id_is_404(self):
         self.assertEqual(self.track("0" * 32)["statusCode"], 404)

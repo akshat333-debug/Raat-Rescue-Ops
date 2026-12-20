@@ -82,18 +82,24 @@ def handler(event, context):
     global MODEL
     cid = event["case_id"]
     case = S.get_case(cid)
+    if not case or case.get("intake_done"):
+        return {"case_id": cid, "skipped": "missing or already processed"}
     if case["state"] in store.CLOSED:  # closed before enrichment ran: nothing left to decide
         return {"case_id": cid, "skipped": case["state"]}
-    fields, text = {}, case.get("text", "")
+    fields, text = {"intake_done": True, "intake_pending": False}, case.get("text", "")
     if case.get("photo_key"):
         try:
             fields["faces_blurred"] = blur_faces(case["photo_key"])
         except Exception as e:  # unchecked photo stays hidden: the API shows it only once faces_blurred is set
             print("face blur failed:", repr(e))
-    try:
-        if case.get("audio_key"):
+    if case.get("audio_key"):
+        try:
             fields["transcript"] = transcribe(case["audio_key"])
             text = f"{text}\n{fields['transcript']}".strip()
+        except Exception as e:
+            print("transcription failed:", repr(e))
+            fields["enrich_error"] = "Voice transcription unavailable"
+    try:
         if text:
             MODEL = MODEL or extract.make_model()
             intake = extract.extract(text, MODEL).model_dump()
@@ -118,4 +124,5 @@ def handler(event, context):
         S.enrich(cid, fields, actor="enricher")
     except store.InvalidTransition:  # withdrawn or cancelled while we worked: raising would make Lambda retry and pay again
         return {"case_id": cid, "skipped": "closed"}
+    print(json.dumps({"operation": "intake_failed" if fields.get("enrich_error") else "intake_complete"}))
     return {"case_id": cid, "priority": fields["priority"], "duplicates": len(fields["duplicate_of"])}

@@ -220,6 +220,10 @@ class AddStaffTest(unittest.TestCase):
         groups = self.idp.admin_list_groups_for_user(UserPoolId=self.pool, Username="van-11")["Groups"]
         self.assertEqual([g["GroupName"] for g in groups], ["crew"])
 
+    def test_public_demo_coordinator_cannot_provision_staff(self):
+        event = ev("POST /staff", "coordinator-1", "[coordinator]", body={"username": "van-99", "role": "crew"})
+        self.assertEqual(self.app.handler(event, None)["statusCode"], 403)
+
     def test_only_the_control_room_adds_staff(self):
         self.assertEqual(self.add({"username": "van-12", "role": "crew"}, groups="[crew]")[0], 403)
         self.assertEqual(self.add({"username": "van-12", "role": "crew"}, groups="")[0], 403)

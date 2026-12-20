@@ -91,10 +91,10 @@ class DestinationTest(unittest.TestCase):
         got = self.pick(man, [shelter("A"), shelter("B"), shelter("C")], {"A": 12, "B": 5, "C": 20})
         self.assertEqual(got, ("B", "A"))
 
-    def test_shelter_without_enough_beds_ranks_after_ones_with_space(self):
+    def test_shelter_without_enough_beds_is_not_a_backup(self):
         pair = {"count": 2, "gender": "male", "age_group": "adult", "flags": []}
         got = self.pick(pair, [shelter("near", spare=1), shelter("far", spare=5)], {"near": 3, "far": 15})
-        self.assertEqual(got, ("far", "near"))
+        self.assertEqual(got, ("far", None))
 
     def test_stale_count_ranks_after_fresh_space(self):
         man = {"count": 1, "gender": "male", "age_group": "adult", "flags": []}

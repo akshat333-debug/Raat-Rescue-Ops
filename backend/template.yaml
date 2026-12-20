@@ -143,6 +143,7 @@ Resources:
         Withdraw: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/track/{id}/withdraw", Auth: {Authorizer: NONE}}}  # public: the reporter cancels before a van takes it
         Places: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /places, Auth: {Authorizer: NONE}}}  # public: spotters pick a landmark
         Uploads: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /uploads, Auth: {Authorizer: NONE}}}  # public: spotters
+        Confirm: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/confirm"}}
         Destination: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/cases/{id}/destination"}}
         Route: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/crews/{crew}/route"}}
         Audio: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: "/cases/{id}/audio"}}
@@ -150,6 +151,11 @@ Resources:
         Vans: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: GET, Path: /vans}}
         AddStaff: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: /staff}}
         AssignShelter: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Method: POST, Path: "/staff/{user}/shelter"}}
+        Repair:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(5 minutes)
+            Input: '{"repair":true}'
         DemoTopUp:  # keeps 2 staged cases waiting so judges always find work (D-48)
           Type: ScheduleV2
           Properties:

@@ -15,7 +15,7 @@ from . import live
 
 PREFIX = "cases/"
 ARCHIVE = "closed/"  # closed cases move here, so the board reads only open ones
-REQUEUE_CLEARS = ("crew_id", "destination", "backup")  # back in the queue: no van holds it, no shelter expects it
+REQUEUE_CLEARS = ("crew_id", "destination", "backup", "crew_purpose", "recheck_due", "recheck_note")  # back in the queue: no van holds it, no shelter expects it
 PROTECTED = {"case_id", "state", "events", "notes", "crew_id", "created_at", "created_by", "updated_at"}
 
 
@@ -33,7 +33,7 @@ class InvalidTransition(Exception):
 
 CLAIMABLE = ("reported", "triaged")
 CLOSED = ("delivered", "duplicate", "cancelled")
-VAN_HOLDS = ("claimed", "en_route", "picked_up", "rerouted")  # a van holding a case in these states is busy
+VAN_HOLDS = ("claimed", "en_route", "picked_up", "rerouted", "denied_at_shelter")  # a van holding a case in these states is busy
 
 # to_state -> states it may come from (project.md section 5). Claim goes through claim_case.
 ALLOWED_FROM = {
@@ -92,14 +92,26 @@ class CaseStore:
             raise
         live.ping(case["case_id"])
 
-    def _move(self, case_id, from_states, to_state, actor, extra=None, reason=None):
+    def _move(self, case_id, from_states, to_state, actor, extra=None, reason=None, expected_update=None):
         case, etag = self._read(case_id, (PREFIX,))
         if case is None or case["state"] not in from_states:
             raise Conflict(f"{case_id}: not in {from_states}")
+        if expected_update and case["updated_at"] != expected_update:
+            raise Conflict(case_id)
+        if to_state not in ("en_route", "picked_up"):
+            case.pop("hold", None)
         at = now()
         event = {"at": at, "to": to_state, "from": case["state"], "actor": actor,
                  **({"reason": reason} if reason else {})}
         case.update({"state": to_state, "updated_at": at, **(extra or {})})
+        if to_state == "denied_at_shelter" and case.get("destination"):
+            # Save the refusal before calling Location so a retry starts here and skips this shelter.
+            dest = case.pop("destination")
+            case.pop("backup", None)
+            if "lat" in dest and "lon" in dest:
+                case["reroute_from"] = [dest["lat"], dest["lon"]]
+            case.setdefault("denied_shelters", []).append(
+                {"shelter_id": dest["shelter_id"], "name": dest.get("name"), "reason": reason})
         if to_state == "triaged":
             for k in REQUEUE_CLEARS:
                 case.pop(k, None)
@@ -116,28 +128,40 @@ class CaseStore:
     def claim_case(self, case_id, crew_id):
         return self._move(case_id, CLAIMABLE, "claimed", actor=crew_id, extra={"crew_id": crew_id})
 
-    def transition(self, case_id, to_state, actor, reason=None):
+    def transition(self, case_id, to_state, actor, reason=None, extra=None, expected_update=None):
         if to_state not in ALLOWED_FROM:
             raise InvalidTransition(f"unknown or claim-only state: {to_state}")
         case = self.get_case(case_id)
         if case is None or case["state"] not in ALLOWED_FROM[to_state]:
             raise InvalidTransition(f"{case and case['state']} -> {to_state}")
         # condition on the state we just read, so a concurrent change raises Conflict
-        return self._move(case_id, (case["state"],), to_state, actor, reason=reason)
+        return self._move(case_id, (case["state"],), to_state, actor, reason=reason, extra=extra, expected_update=expected_update)
 
-    def enrich(self, case_id, fields, actor, tries=3, note="enriched"):
-        """Add extracted/derived fields. A reported case becomes triaged; any other state is kept
+    def enrich(self, case_id, fields, actor, tries=3, note="enriched", expected_update=None, triage=True):
+        """Add extracted/derived fields. A report becomes triaged and a new destination resolves a denial
         (a crew may have claimed it already). Retries if a crew wrote in between."""
         fields = {k: v for k, v in fields.items() if k not in PROTECTED}
         for _ in range(tries):
             case, etag = self._read(case_id, (PREFIX,))
-            if case is None:  # gone, or closed and archived before enrichment finished
+            if case is None or case["state"] in CLOSED:  # gone, or closed and archived before enrichment finished
                 raise InvalidTransition(f"no open case {case_id}")
+            if expected_update and case["updated_at"] != expected_update:
+                raise Conflict(case_id)
+            # A crew can claim before intake finishes. Discard any provisional route that used different details.
+            if actor == "enricher" and case.get("crew_purpose"):
+                fields.pop("count", None)
+            if actor == "enricher" and not case.get("crew_purpose") and case.get("destination") and any(k in fields and fields[k] != case.get(k)
+                                               for k in ("gender", "age_group", "count", "flags")):
+                case.pop("destination")
+                case.pop("backup", None)
             at = now()
-            to = "triaged" if case["state"] == "reported" else case["state"]
+            before = case["state"]
+            to = "triaged" if triage and before == "reported" else before
+            if before == "denied_at_shelter" and fields.get("destination"):
+                to = "rerouted"
+                case["events"].append({"at": at, "to": note, "from": before, "actor": actor})
             case.update({**fields, "state": to, "updated_at": at})
-            case["events"].append({"at": at, "to": to if to == "triaged" else note,
-                                   "from": "reported" if to == "triaged" else to, "actor": actor})
+            case["events"].append({"at": at, "to": to if to != before else note, "from": before, "actor": actor})
             try:
                 self._write(case, IfMatch=etag)
                 return self._public(case)
@@ -195,6 +219,20 @@ class CaseStore:
                 "created_at": at, "updated_at": at, "created_by": actor, "events": []}
         self._write(case, IfNoneMatch="*")
         return self._public(case)
+
+    def tracking(self, case_id):
+        case, _ = self._read(case_id)
+        if not case:
+            return None
+        times = {"reported": case["created_at"]}
+        for event in case["events"]:
+            state = event["to"]
+            if state == "triaged":
+                times = {"reported": case["created_at"]}
+            if state in ALLOWED_FROM or state == "claimed":
+                times[state] = event["at"]
+        return {"state": case["state"], "updated_at": case["updated_at"], "times": times,
+                "shelter": (case.get("destination") or {}).get("name")}
 
     def get_case(self, case_id):
         case, _ = self._read(case_id)

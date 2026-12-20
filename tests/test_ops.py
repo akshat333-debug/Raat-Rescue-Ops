@@ -26,6 +26,12 @@ class ProposalTest(unittest.TestCase):
     CASES = [case("c1", "claimed", "2026-12-17T20:00:00+00:00"), case("c2", "triaged", "2026-12-17T20:00:00+00:00"),
              case("c3", "triaged", "2026-12-17T20:05:00+00:00")]
 
+    def test_only_unique_six_digit_prefixes_and_real_releases(self):
+        cases = [case(k, "reported", NOW.isoformat()) for k in ("abcdef01", "abcdef02", "12345678")]
+        proposals = [{"case_id": k, "action": "cancel"} for k in ("abc", "abcdef", "#123456")]
+        proposals.append({"case_id": "12345678", "action": "release"})
+        self.assertEqual([p["case_id"] for p in ops.valid_proposals(proposals, cases)], ["12345678"])
+
     def test_allowed_proposals_become_api_transitions(self):
         got = ops.valid_proposals([{"case_id": "c1", "action": "release", "reason": "no move in 2 h"},
                                    {"case_id": "c2", "action": "duplicate", "of": "c3", "reason": "same spot"}], self.CASES)
@@ -52,6 +58,13 @@ class ProposalTest(unittest.TestCase):
         self.assertEqual([(p["case_id"], p.get("crew_id"), p.get("of")) for p in got], [("c2", "van-7", None), ("c3", None, "c2")])
 
 class VanPairsTest(unittest.TestCase):
+    def test_assistant_cannot_present_a_pending_send_as_done(self):
+        c = case("abc123", "reported", NOW.isoformat())
+        answer = ops.board_answer("Van-7 is assigned to #abc123.", [c])
+        self.assertNotIn("assigned", answer)
+        self.assertIn("waiting", answer)
+        self.assertEqual(ops.board_answer("Check the duplicate reports.", [c]), "Check the duplicate reports.")
+
     def test_each_free_van_gets_the_most_urgent_then_oldest_waiting_case(self):
         cases = [case("old-normal", "triaged", "2026-12-17T19:00:00+00:00", priority="normal"),
                  case("new-urgent", "triaged", "2026-12-17T20:30:00+00:00", priority="urgent"),

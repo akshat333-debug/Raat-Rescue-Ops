@@ -4,7 +4,7 @@
 
 **WeMakeDevs Winter Hacks 2026 (AWS Builder Center, Bharat Builds Tour Event 03) · Team FrostByte**
 
-[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/8S9RHk5p8I8) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-122%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) [![live app](https://img.shields.io/badge/live-app-2ea44f)](https://main.dfj1qn8mebo0c.amplifyapp.com) [![demo video](https://img.shields.io/badge/demo-3_min_video-red)](https://youtu.be/8S9RHk5p8I8) ![Built on AWS](https://img.shields.io/badge/built%20on-AWS-orange) ![people count](https://img.shields.io/badge/intake_people_count-25%2F25-brightgreen) ![Tests](https://img.shields.io/badge/tests-142%20passing-brightgreen) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 ![The public Report screen: tonight's lowest temperature, empty beds counted from DUSIB data, a "Call 112 first" banner and the report form](docs/img/report.png)
 
@@ -13,7 +13,11 @@
 **▶ Demo video (3 min, narrated, captioned): https://youtu.be/8S9RHk5p8I8**  
 **🌙 Try it live, on any phone: https://main.dfj1qn8mebo0c.amplifyapp.com** (staff logins in [Try it in 2 minutes](#try-it-in-2-minutes))
 
-Delhi has about 10,000 empty night-shelter beds on a winter night, yet every winter unidentified bodies are found on its streets, most believed homeless. The beds exist; getting each person to one is what fails. Raat Rescue Ops runs that night operation: a public report, a rescue van, a shelter with a free bed on real road times, the shelter's yes or no, and a live tracker for the person who reported it. Built in 4 days on AWS.
+A van picks up a woman near Nizamuddin station. The shelter says it is full. Where should the driver go next, and who checks that she arrived?
+
+Raat Rescue Ops connects the reporter, control room, van and shelter on one case. When a shelter declines, the system searches again from that shelter and excludes places that already said no. The reporter can follow the outcome.
+
+**This is a staged prototype. It does not dispatch a real van or connect to DUSIB operations. Use fictional details and sample media only.** [Read the submission summary](docs/submission.md).
 
 ---
 
@@ -21,10 +25,10 @@ Delhi has about 10,000 empty night-shelter beds on a winter night, yet every win
 
 | | | |
 |:---:|:---:|:---:|
-| **~10,000**<br>empty shelter beds a night, summed from DUSIB's nightly reports for 382 shelters | **204**<br>unidentified bodies found on Delhi's streets, 1 Dec 2025 to 6 Jan 2026 | **15**<br>rescue vans for the whole city: the night operation is the gap |
-| **25 / 25**<br>people counted right from real Hindi/Hinglish voice notes (keyword baseline: 15/25) | **24 / 25**<br>condition flags (elderly, sick, shivering…) exactly right, held-out TEST set scored once (baseline: 15/25) | **122**<br>unit tests; every push to `main` is tested, then deployed |
+| **10,957**<br>median unused places across reporting shelters on 23 nights | **204**<br>unidentified bodies found on Delhi's streets, 1 Dec 2025 to 6 Jan 2026 | **24 / 74**<br>overflow observations where the nearest other reporting shelter had a different listed purpose |
+| **25 / 25**<br>people counted right from real Hindi/Hinglish voice notes (keyword baseline: 15/25) | **24 / 25**<br>condition flags (elderly, sick, injured…) exactly right, held-out TEST set scored once (baseline: 15/25) | **142**<br>unit tests; every push to `main` is tested, then deployed |
 
-Bed count: re-run `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Bodies and vans: sources in [`project.md`](project.md) §3. Intake scores: [`eval/results.txt`](eval/results.txt).
+Run `python3 pipeline/analyze_overflow.py` with the included snapshot. See the source and limits of the mortality figure in [`project.md`](project.md) §3. Intake scores: [`eval/results.txt`](eval/results.txt).
 
 ## For the judges
 
@@ -35,19 +39,20 @@ Bed count: re-run `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Bodi
 | Design and usability | [Live app](https://main.dfj1qn8mebo0c.amplifyapp.com) on a phone · Hindi voice in, Hindi voice out · [`docs/design.md`](docs/design.md) |
 | Execution: it works | [Try it in 2 minutes](#try-it-in-2-minutes) with shared staff logins · [CI](https://github.com/akshat333-debug/Raat-Rescue-Ops/actions/workflows/ci.yml) · [measured intake](#ai-that-suggests-code-that-decides) |
 | Demo video, ≤ 3 min | [youtu.be/8S9RHk5p8I8](https://youtu.be/8S9RHk5p8I8) |
-| Every decision and why | [`decisions.md`](decisions.md) (D-1 to D-70) |
+| Every decision and why | [`decisions.md`](decisions.md) (D-1 to D-74) |
 
 ## The problem
-- **The beds are there.** Our sum of DUSIB's own nightly occupancy reports (382 shelters) shows about 10,000 empty beds a night. Anyone can re-run it: `pipeline/scrape.py` then `pipeline/analyze_overflow.py`. Public capacity figures disagree (DUSIB's site says about 7,092 places in 197 permanent shelters; officials have also said 18,000), so we use only the nightly counts.
-- **People still die outside.** 204 unidentified bodies were found on Delhi's streets between 1 Dec 2025 and 6 Jan 2026. The night rescue operation (15 vans for the city) is the gap. Sources: [`project.md`](project.md) §3.
-- **Reporting already exists; what comes after does not.** DUSIB's Rain Basera app and the 14461 helpline feed its 24x7 control room ([delhishelterboard.in](https://delhishelterboard.in/)). We found no public tool for what follows a report: which van takes it, which shelter is suitable and has a bed, what happens when that shelter says no, whether the person got inside, and when to go back to someone who refused. Raat Rescue Ops is that layer. It sits behind those channels, not in place of them.
+- **Capacity varies by shelter.** From 17 November to 9 December 2026, 183–192 of the 382 shelters reported each night. We sum positive capacity minus occupancy across reporting sites. That measures unused places at the time of a count. It cannot guarantee admission.
+- **Distance alone misses important differences.** Six sites accounted for 74 observations of occupancy above capacity. In 24, the nearest other reporting site by straight-line distance had a different listed purpose. These are repeated site observations, not individual rescue outcomes.
+- **The human stakes.** The 204 unidentified bodies are a separate historical figure. The source did not establish cause of death. See [the evidence](project.md#3-evidence-sources-in-decisionsmd-d-15--d-16).
+- **Reporting already exists; what comes after does not.** DUSIB's Rain Basera app and the 14461 helpline feed its 24x7 control room ([delhishelterboard.in](https://delhishelterboard.in/)). We found no public tool for what follows a report: which van takes it, which shelter is suitable and has a bed, what happens when that shelter says no, whether the person got inside, and when to go back to someone who refused. Raat Rescue Ops is that layer. It could complement those channels.
 
 ## What it does
 | Screen | Who | What they do |
 |---|---|---|
-| **Report** | anyone, no login | Describe the person (text or a Hindi voice note), add a photo, a landmark or GPS, send, then watch the case move live until the person is inside a shelter. Works with no signal: the report waits on the phone and sends itself later. |
+| **Report** | anyone, no login | Describe the person (text or a Hindi voice note), add a photo, a landmark or GPS, send, then watch the case move live until the person is inside a shelter. Offline drafts stay on the phone. Confirmed locations retry automatically while the page is open. Choose an unconfirmed landmark after reconnecting. |
 | **Van** | rescue van crew | Take a case, get a suitable shelter and a backup ranked by free beds and real road times, hear the case read out in Hindi, mark progress or a refusal with its reason. |
-| **Shelter** | shelter caretaker | See who is heading to their shelter, confirm arrival, or say "can't take" and the case re-routes itself to the backup. |
+| **Shelter** | shelter caretaker | See who is heading to their shelter, confirm arrival, or say "can't take" and the app looks for another suitable shelter and flags unsuccessful searches. |
 | **Control room** | coordinator | Live stats, a map (urgent cases pulse, a dashed line from each van to its shelter) and the board; send a named van (each van's load shown); an assistant that suggests actions the coordinator confirms; the morning report; add van and shelter logins (staff never sign themselves up). |
 
 ### One case, end to end
@@ -104,17 +109,20 @@ The notes are the team and families reading 40 staged situation cards (not spont
 | | Report-and-refer tools (UK StreetLink, US outreach apps) | Raat Rescue Ops |
 |---|---|---|
 | When someone acts | alert passed to an outreach team; follow-up within about 24 hours (San Mateo) | the same night: a van takes the case on a live board |
-| Where the person goes | decided later by the outreach team | code picks a suitable shelter with a free bed on real road times, plus a backup |
-| Shelter is full | left to the outreach team | caretaker taps "can't take"; the case re-routes itself to the backup |
+| Where the person goes | decided later by the outreach team | code ranks suitable shelters by reported space and road time, with a backup when available |
+| Shelter is full | left to the outreach team | caretaker taps "can't take"; the app looks for another suitable shelter and flags unsuccessful searches |
 | Person refuses help | left to the outreach team | refusal reason logged; below 10°C a re-check is scheduled 2 h later |
 | The person who reported | can opt in to hear a general outcome, reported within 14 working days (StreetLink) | a live tracker until "safe tonight", and can send the van updates |
 
-Sources: [StreetLink FAQ](https://streetlink.force.com/Streetlink_faq); StreetLink's app stopped working in 2023 ([Mayor of London](https://www.london.gov.uk/media-centre/mayors-press-release/mayor-calls-for-life-saving-streetlink-app-to-be-reinstated)); [San Mateo County outreach app](https://www.smcgov.org/isd/homeless-outreach-request-app). In Delhi, DUSIB's Rain Basera app and the 14461 helpline take reports; Raat Rescue Ops is the layer behind them, not a replacement.
+Sources: [StreetLink FAQ](https://streetlink.force.com/Streetlink_faq); StreetLink's app stopped working in 2023 ([Mayor of London](https://www.london.gov.uk/media-centre/mayors-press-release/mayor-calls-for-life-saving-streetlink-app-to-be-reinstated)); [San Mateo County outreach app](https://www.smcgov.org/isd/homeless-outreach-request-app). In Delhi, DUSIB's Rain Basera app and the 14461 helpline take reports; Raat Rescue Ops demonstrates a possible workflow after a report.
 
 ## Try it in 2 minutes
+Use separate tabs for the reporter, coordinator and van so each keeps its own session. For a quick run, use the coordinator’s Shelter view to select the assigned destination.
+
 1. Open the [live app](https://main.dfj1qn8mebo0c.amplifyapp.com). On **Report**, describe someone (Hindi or English), pick a Delhi landmark, send. A tracker opens.
 2. Sign in on **Control room** as `coordinator-1` and send a van to your case. Watch the tracker change.
-3. Sign in on **Van** as that van, mark en route, picked up. Then **Shelter**: confirm arrival or say "can't take" and see it re-route.
+3. Sign in on **Van** as that van. Verify the party size and eligibility, then choose **Confirm & hold for 1 h**. Mark **On the way** and **Picked up**.
+4. On **Shelter**, select the destination. Choose **Can't take** to try a refusal. On **Van**, confirm space at the new shelter. Switch to that site and **Confirm arrival**. Watch the original tracker update.
 
 | Screen | Username | Password |
 |---|---|---|
@@ -136,7 +144,7 @@ backend/shared/         rules.py (priority, shelter choice), store.py (case stat
 web/                    React + Vite app: Report, Van, Shelter, Control room
 pipeline/               DUSIB shelter-occupancy scraper and analysis
 eval/                   intake evaluation on real recorded voice notes
-tests/                  122 unit tests (unittest, moto for S3)
+tests/                  142 unit tests (unittest, moto for S3)
 data/                   parsed DUSIB shelter CSVs (names, capacity, nightly counts)
 video/                  scripted demo video: recorder, Sarvam TTS voice-over, ffmpeg build
 docs/                   architecture, demo script, design
@@ -157,12 +165,14 @@ python3 backend/seed_demo.py <ApiUrl>    # labelled staged cases for the board
 Web:
 ```bash
 cd web && npm install
-echo "VITE_API_URL=<ApiUrl from deploy.sh output>" > .env.local
+echo "VITE_API_URL=<ApiUrl from deploy.sh output>" >> .env.local
 echo "VITE_COGNITO_CLIENT_ID=<UserPoolClientId output>" >> .env.local
 echo "VITE_MAP_KEY=$(aws location describe-key --key-name raat-rescue-ops-map --region ap-southeast-2 --query Key --output text)" >> .env.local
 npm run dev
 ```
-New staff logins are added from the Control room's *Staff* tab. Existing staff users: `van-7`, `van-8`, `van-9`, `van-10` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backend/demo-logins.sh` sets one shared password on all but `spotter-1` (typed hidden, never on the command line) and can fill it into the table above. After judging, run it again with a new password and answer `n` to publishing, which locks judges out.
+For AppSync updates, set `VITE_LIVE_URL`, `VITE_LIVE_HOST` and `VITE_LIVE_KEY` from the `LiveRealtimeUrl`, `LiveHost` and `LiveKey` stack outputs. Without these the UI polls. Use `http://localhost:5173` for the configured local origin.
+
+The shared coordinator can reassign the demo caretaker only. Staff creation is reserved for a separate administrator. Existing staff users: `van-7`, `van-8`, `van-9`, `van-10` (crew), `caretaker-1`, `coordinator-1`, `spotter-1`. `backend/demo-logins.sh` sets one shared password on all but `spotter-1` (typed hidden, never on the command line) and can fill it into the table above. After judging, run it again with a new password and answer `n` to publishing, which locks judges out.
 
 **CI/CD.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml): every push and pull request runs the unit tests and the web lint and build. A push to `main` that passes both deploys the stack (`backend/deploy.sh`) and the site (Amplify). GitHub reaches AWS through a role it assumes with OIDC ([`backend/iam/github-trust.json`](backend/iam/github-trust.json), [`github-deploy-policy.json`](backend/iam/github-deploy-policy.json)): no access keys are stored, only `main` of this repo can assume it, and it can touch only this stack, its artifact bucket, the Amplify app and the map key. See D-55.
 
@@ -175,6 +185,15 @@ curl -X PUT -H "Content-Type: application/zip" --upload-file site.zip "<zipUploa
 aws amplify start-deployment --region ap-southeast-2 --app-id <AmplifyAppId> --branch-name main --job-id <jobId>
 ```
 </details>
+
+## Operations and limits
+
+This stack and its Cognito users are for staged exercises only. Keep pilot identities and data in a separate stack. Retire shared access after judging. Real admission still depends on a caretaker.
+
+- Each shelter has one conditional S3 record. A crew holds places for an hour. An arrival counts against that snapshot until a fresh count. A release, refusal, denial or cancellation frees the hold. The case and bed records are separate writes. An interrupted release may retain a hold until expiry.
+- A five-minute EventBridge sweep retries lost intake once and repairs pending or overdue cold-night rechecks. Staff see incomplete intake and pending timers on case cards.
+- Run `python3 backend/dashboard.py` with an authorized AWS CLI profile to install the [CloudWatch dashboard](https://ap-southeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-southeast-2#dashboards/dashboard/RaatRescueOps). Its four Logs Insights panels cover reports, time to claim, shelter outcomes and recovery.
+- [Staged operator exercise](docs/operator-exercise.md) for usability evaluation.
 
 ## Docs
 - [`project.md`](project.md): problem, evidence, product, architecture, evaluation plan

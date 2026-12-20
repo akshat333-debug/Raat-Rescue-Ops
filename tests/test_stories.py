@@ -39,6 +39,9 @@ class StoriesTest(unittest.TestCase):
     def beds(self, user, groups, n, sid="042"):
         return self.call("POST /shelters/{id}/beds", user, groups, sid, {"spare_beds": n})[0]
 
+    def test_old_bed_counts_are_unknown_on_the_public_screen(self):
+        self.assertIsNone(self.call("GET /shelters")[1][0]["spare_beds"])
+
     def test_caretaker_sets_tonights_free_beds_for_own_shelter_only(self):
         self.assertEqual(self.beds("care-2", "[caretaker]", 5), 403)
         self.assertEqual(self.beds(None, "", 5), 403)

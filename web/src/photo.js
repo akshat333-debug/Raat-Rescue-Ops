@@ -1,4 +1,4 @@
-// A spotter's photo: read its own time and place tags, then re-draw it so no tags (EXIF, GPS) leave the phone.
+// A spotter's photo: read its own time and place tags, then re-draw it to remove embedded EXIF. The report sends time and GPS separately.
 export async function photoTags(file) {
   try {
     const { default: exifr } = await import('exifr') // loaded only when a photo is picked

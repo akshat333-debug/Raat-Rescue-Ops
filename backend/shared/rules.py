@@ -70,12 +70,19 @@ def suitable_purposes(person):
     return [["General"]]
 
 
+def fresh_beds(shelter, day):
+    night = shelter.get("night_date")
+    if night and 0 <= (day - date.fromisoformat(night)).days <= STALE_DAYS:
+        return shelter.get("spare_beds")
+    return None
+
+
 def pick_destination(person, shelters, road_minutes, today):
     """(primary shelter_id, backup shelter_id or None). Ranks suitable shelters that have a road time by:
-    fresh count with enough beds, then unknown/stale count, then fresh but too few beds; then preference tier;
+    fresh count with enough beds, then unknown/stale count. Excludes known shortages. Break ties by preference tier,
     then road minutes; then more spare beds. Plain code only (D-18)."""
     count = person.get("count") or 1
-    tiers = suitable_purposes(person)
+    tiers = [[person["crew_purpose"]]] if person.get("crew_purpose") else suitable_purposes(person)
     day = date.fromisoformat(today)
     ranked = []
     for s in shelters:
@@ -83,10 +90,10 @@ def pick_destination(person, shelters, road_minutes, today):
         tier = next((i for i, t in enumerate(tiers) if s.get("purpose") in t), None)
         if tier is None or sid not in road_minutes:
             continue
-        spare, night = s.get("spare_beds"), s.get("night_date")
-        fresh = spare is not None and night and (day - date.fromisoformat(night)).days <= STALE_DAYS
-        space = 1 if not fresh else (0 if spare >= count else 2)
-        ranked.append((space, tier, road_minutes[sid], -(spare or 0), sid))
+        spare = fresh_beds(s, day)
+        if spare is not None and spare < count:
+            continue
+        ranked.append((spare is None, tier, road_minutes[sid], -(spare or 0), sid))
     ranked.sort()
     ids = [r[-1] for r in ranked]
     return (ids[0] if ids else None), (ids[1] if len(ids) > 1 else None)

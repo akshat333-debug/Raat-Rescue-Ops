@@ -8,5 +8,5 @@ def minutes_matrix(routes, origins, destinations):
         Origins=[{"Position": [lon, lat]} for lat, lon in origins],
         Destinations=[{"Position": [lon, lat]} for lat, lon in destinations],
         RoutingBoundary={"Unbounded": True}, TravelMode="Car")
-    return [[UNREACHABLE if c.get("Duration") is None else round(c["Duration"] / 60, 1) for c in row]
+    return [[UNREACHABLE if c.get("Error") or c.get("Duration") is None else round(c["Duration"] / 60, 1) for c in row]
             for row in out["RouteMatrix"]]

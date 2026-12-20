@@ -4,7 +4,7 @@ Team FrostByte · WeMakeDevs **Winter Hacks** (AWS Builder Center, Bharat Builds
 Progress: `tasklist.md`. Choices and reasons: `decisions.md`. Read both before working.
 
 ## 1. Pitch
-Delhi has about **10,000 empty night-shelter beds every night** while people sleep on the street in the cold. The beds are there; what fails is the night rescue operation. Raat Rescue Ops is the **incident-management system for cold-night rescue**. Spotters, van crews, shelter caretakers and a coordinator share one live board. Every report is tracked until the person is confirmed inside a shelter, or re-checked later if they refused.
+Reporting shelters in Delhi had a median of **10,957 unused places across 23 nights** while people sleep on the street in the cold. The beds are there; what fails is the night rescue operation. Raat Rescue Ops is the **incident-management system for cold-night rescue**. Spotters, van crews, shelter caretakers and a coordinator share one live board. Every report is tracked until the person is confirmed inside a shelter, or re-checked later if they refused.
 
 ## 2. The person and the moment
 - **11:40 pm, 5°C, outside AIIMS gate 2.** A passer-by sees an old man shivering under a flyover. Today they can file a complaint in the Rain Basera app and never learn what happened.
@@ -15,7 +15,7 @@ Delhi has about **10,000 empty night-shelter beds every night** while people sle
 **Users:** spotter (citizen or NGO volunteer), van crew, shelter caretaker, coordinator (DUSIB control room or NGO lead). The homeless person never needs a phone.
 
 ## 3. Evidence (sources in `decisions.md` D-15 / D-16)
-- **DUSIB's own occupancy data** (our analysis of 382 shelters, tuning nights only): overflow is just 33–45 people a night, while 10,000–10,600 beds are empty. So the bottleneck is getting people in, not beds.
+- **DUSIB occupancy data.** On 23 warm-up and development nights, 183–192 of 382 shelters reported each night. The median nightly sum of unused places was 10,957. Availability at a specific site still needs confirmation.
 - **15 rescue teams** (vehicle, driver, two attendants) cover the city, 10 pm–4 am, under DUSIB's Winter Action Plan 2025-26 ([NewsDrum/PTI, 14 Nov 2025](https://www.newsdrum.in/national/as-mercury-dips-delhi-govt-rolls-out-winter-action-plan-to-shelter-homeless-10754978)).
 - **More than 4,400 people rescued** between Nov 15 and Dec 31, 2024 (621 in November, 3,826 in December), per a PTI report dated 2 Jan 2025 ([ThePrint](https://theprint.in/india/delhi-govts-night-shelter-provides-nutritious-meals-to-homeless-this-winter/2428326), [NewsDrum](https://www.newsdrum.in/national/delhi-govts-night-shelter-provides-nutritious-meals-to-homeless-this-winter-8586189)). Winter 2024-25, inferred from the report date.
 - **About 1,167 people refused to move**, citing theft, fights and lack of space ([DNA](https://www.dnaindia.com/delhi/report-why-homeless-prefer-to-sleep-on-roads-than-in-night-shelters-2575443), **Jan 2018**, likely winter 2017-18; an old figure, cite it with its year).

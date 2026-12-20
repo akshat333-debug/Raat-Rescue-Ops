@@ -81,6 +81,24 @@ class CaseStoreTest(unittest.TestCase):
         self.assertEqual((got["state"], got["priority"], got["crew_id"]), ("claimed", "urgent", "van-7"))
         self.assertEqual([e["to"] for e in self.s.history(cid)], ["claimed", "enriched"])
 
+    def test_late_intake_invalidates_a_provisional_route_in_either_order(self):
+        cid = self.report()["case_id"]
+        self.s.claim_case(cid, "van-7")
+        route = {"destination": {"name": "General"}, "backup": {"name": "Other"}}
+        c = self.s.enrich(cid, route, "rules")
+        updated = self.s.enrich(cid, {"gender": "female"}, "enricher")
+        self.assertNotIn("destination", updated)
+        self.assertNotIn("backup", updated)
+        with self.assertRaises(store.Conflict):
+            self.s.enrich(cid, route, "rules", expected_update=c["updated_at"])
+
+    def test_repeat_enrichment_logs_what_actually_changed(self):
+        cid = self.report()["case_id"]
+        self.s.enrich(cid, {}, "enricher")
+        self.s.enrich(cid, {}, "rules", note="shelter chosen")
+        event = self.s.history(cid)[-1]
+        self.assertEqual((event["from"], event["to"]), ("triaged", "shelter chosen"))
+
     def test_back_in_the_queue_forgets_the_van_and_shelter(self):
         cid = self.report()["case_id"]
         self.s.claim_case(cid, crew_id="van-7")

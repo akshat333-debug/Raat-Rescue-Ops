@@ -1,6 +1,7 @@
 """Refusal: reason and blanket are logged; on a cold night a one-time re-check puts the case back in the queue (D-21, D-33)."""
 import importlib
 import importlib.util
+import json
 import os
 import sys
 import unittest
@@ -54,6 +55,29 @@ class RefusalTest(unittest.TestCase):
         return self.app.handler(ev("POST /cases/{id}/transition", "van-7", "[crew]", cid,
                                    {"to": "refused", "reason": "afraid of theft", "blanket": True}), None)
 
+    def test_scheduler_outage_retries_the_original_deadline(self):
+        from botocore.exceptions import EndpointConnectionError
+        from unittest.mock import patch
+        cid = self.claimed_case(6)
+        with patch.object(self.sched, "create_schedule", side_effect=EndpointConnectionError(endpoint_url="test")):
+            self.assertEqual(self.refuse(cid)["statusCode"], 200)
+        c = self.app.S.get_case(cid)
+        self.assertTrue(c["recheck_due"])
+        self.assertTrue(c["blanket_given"])
+        self.app.handler({"repair": True}, None)
+        self.assertEqual(self.app.S.get_case(cid)["state"], "recheck_scheduled")
+        self.assertIn(c["recheck_due"][:19], self.sched.made[0]["ScheduleExpression"])
+        self.app.handler({"repair": True}, None)
+        self.assertEqual(len(self.sched.made), 1)
+
+    def test_overdue_timer_is_recovered_once(self):
+        cid = self.claimed_case(6)
+        self.refuse(cid)
+        self.app.S.enrich(cid, {"recheck_due": "2020-01-01T00:00:00+00:00"}, "rules")
+        self.app.handler({"repair": True}, None)
+        self.assertEqual(self.app.S.get_case(cid)["state"], "triaged")
+        self.assertEqual(self.recheck(cid)["skipped"], "triaged")
+
     def test_cold_night_schedules_a_recheck(self):
         cid = self.claimed_case(7.5)
         self.assertEqual(self.refuse(cid)["statusCode"], 200)
@@ -61,7 +85,7 @@ class RefusalTest(unittest.TestCase):
         self.assertEqual(c["state"], "recheck_scheduled")
         self.assertTrue(c["blanket_given"])
         self.assertEqual(len(self.sched.made), 1)
-        self.assertEqual(self.sched.made[0]["Target"]["Input"], f'{{"case_id": "{cid}"}}')
+        self.assertEqual(json.loads(self.sched.made[0]["Target"]["Input"]), {"case_id": cid, "due": c["recheck_due"]})
         self.assertTrue(self.sched.made[0]["ScheduleExpression"].startswith("at("))
 
     def test_mild_night_leaves_it_refused(self):

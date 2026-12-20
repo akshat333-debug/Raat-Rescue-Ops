@@ -72,6 +72,18 @@ class GuardsTest(unittest.TestCase):
         self.assertEqual(assign("coord-1", "042"), 200)
         self.assertEqual(deliver(), 200)
 
+    def test_failed_invocation_recovers_once_even_if_claimed(self):
+        from botocore.exceptions import EndpointConnectionError
+        from unittest.mock import patch
+        with patch.object(self.lam, "invoke", side_effect=EndpointConnectionError(endpoint_url="test")):
+            code, c = self.call("POST /cases", body={"lat":28.6, "lon":77.2, "text":"sample"})
+        self.assertEqual(code, 201)
+        self.app.S.claim_case(c["case_id"], "van-7")
+        self.app.handler({"repair":True}, None)
+        self.app.handler({"repair":True}, None)
+        self.assertEqual(len(self.lam.calls), 1)
+        self.assertEqual(self.app.S.get_case(c["case_id"])["state"], "claimed")
+
     def test_top_up_keeps_two_staged_cases_waiting(self):
         self.assertEqual(self.app.handler({}, None), {"added": 2, "retired": 0})
         self.assertEqual(self.app.handler({}, None), {"added": 0, "retired": 0})

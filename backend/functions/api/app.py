@@ -7,6 +7,7 @@ POST /cases/{id}/transition      {"to", "reason"?}
 GET  /shelters                   all shelters with latest reported spare beds
 POST /uploads                    {"kind": photo|audio, "content_type"} -> presigned S3 POST for the browser
 POST /cases/{id}/destination     pick shelter + backup by rules on real road times; saved on the case
+POST /cases/{id}/confirm         crew verifies group size and suitability and holds space
 POST /crews/{crew}/route         {"lat", "lon", "seats"} -> pickup order for this van's claimed cases
 GET  /cases/{id}/audio           Hindi voice instruction for the crew (Polly Kajal), text built in code
 GET  /track/{id}                 public: the reporter follows their case (state + shelter name only)
@@ -23,6 +24,7 @@ GET  /vans                       coordinator: van logins and how many cases each
 import base64
 import json
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import math
 import os
 import re
@@ -32,10 +34,11 @@ import uuid
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 
 from datetime import datetime, timedelta, timezone
 
-from shared import demo, geo, ops, quota, roads, rules, store
+from shared import beds, demo, geo, ops, quota, roads, rules, store
 
 BUCKET = os.environ["DATA_BUCKET"]
 S3 = boto3.client("s3", config=Config(max_pool_connections=16))  # matches the store's 16 parallel reads
@@ -241,15 +244,22 @@ def _with_urls(case):
     return case
 
 
+def _catalog():
+    return json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read())
+
+
 def _shelters():
-    """DUSIB shelters, with tonight's free beds from the shelter's own caretaker where one has said (beds/{id}.json)."""
-    out = json.loads(S3.get_object(Bucket=BUCKET, Key="shelters.json")["Body"].read())
-    today = datetime.now(IST).date().isoformat()
-    for o in S3.list_objects_v2(Bucket=BUCKET, Prefix="beds/").get("Contents", []):
-        sid, b = o["Key"][5:-5], json.loads(S3.get_object(Bucket=BUCKET, Key=o["Key"])["Body"].read())
-        if sid in out and b["night_date"] == today:  # yesterday's word from the caretaker is stale: DUSIB's count stands
-            out[sid].update(spare_beds=b["spare_beds"], night_date=today, beds_from="shelter", beds_at=b["at"])
-    return list(out.values())
+    catalog = _catalog()
+    day = datetime.now(IST).date()
+    keys = [obj["Key"] for page in S3.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix="beds/")
+            for obj in page.get("Contents", [])]
+
+    def read(key):
+        return key[5:-5], json.loads(S3.get_object(Bucket=BUCKET, Key=key)["Body"].read())
+
+    with ThreadPoolExecutor(16) as pool:
+        records = dict(pool.map(read, keys))
+    return [beds.available(s, records.get(sid, {}), day) for sid, s in catalog.items()]
 
 
 def _pick(case, start=None):
@@ -257,85 +267,164 @@ def _pick(case, start=None):
     skipping shelters that already said no."""
     lat, lon = start or (case["lat"], case["lon"])
     purposes = {p for tier in rules.suitable_purposes(case) for p in tier}
+    if case.get("crew_purpose"):
+        purposes = {case["crew_purpose"]}
     denied = {d["shelter_id"] for d in case.get("denied_shelters", [])}
-    near = sorted((s for s in _shelters() if s.get("purpose") in purposes and s["shelter_id"] not in denied),
-                  key=lambda s: rules.metres(lat, lon, s["lat"], s["lon"]))[:NEAREST]
-    if not near:
+    today = datetime.now(IST).date()
+    candidates = [s for s in _shelters() if s.get("purpose") in purposes and s["shelter_id"] not in denied
+                  and (s["spare_beds"] is None or s["spare_beds"] >= (case.get("count") or 1))]
+    candidates.sort(key=lambda s: (s["spare_beds"] is None, rules.metres(lat, lon, s["lat"], s["lon"])))
+    if not candidates:
         raise ValueError("no suitable shelter found")
-    mins = roads.minutes_matrix(ROUTES, [(lat, lon)], [(s["lat"], s["lon"]) for s in near])[0]
-    road = {s["shelter_id"]: m for s, m in zip(near, mins)}
-    today = datetime.now(IST).date().isoformat()
-    primary, backup = rules.pick_destination(case, near, road, today=today)
+    road = {}
+    for offset in range(0, min(len(candidates), 3 * NEAREST), NEAREST):
+        near = candidates[offset:offset + NEAREST]
+        mins = roads.minutes_matrix(ROUTES, [(lat, lon)], [(s["lat"], s["lon"]) for s in near])[0]
+        road.update({s["shelter_id"]: m for s, m in zip(near, mins) if m != roads.UNREACHABLE})
+        if road:
+            break
+    primary, backup = rules.pick_destination(case, near, road, today=today.isoformat())
     pick = lambda sid: sid and {**{k: v for k, v in next(s for s in near if s["shelter_id"] == sid).items()
                                     if k in ("shelter_id", "name", "purpose", "spare_beds", "night_date", "lat", "lon")},
                                 "road_minutes": road[sid]}
     return {"destination": pick(primary), "backup": pick(backup)}
 
 
-def _chosen(pick):
-    d = pick.get("destination")
-    return f"shelter chosen: {d['name']} (no. {d['shelter_id']})" if d else "no shelter with a road time found"
-
-
-def _destination(cid, actor):
+def _destination(cid, actor, details=None):
     case = S.get_case(cid)
     if case is None:
         return None
-    out = _pick(case)
-    S.enrich(cid, out, actor=actor, note=_chosen(out))
-    return out
+    if case["state"] not in store.VAN_HOLDS or (case.get("hold") or {}).get("until", 0) > beds.clock():
+        raise store.InvalidTransition("Case needs an assigned van and no active hold")
+    details = details or {}
+    out = _pick({**case, **details}, start=case.get("reroute_from"))
+    d = out["destination"]
+    if not d:
+        raise ValueError("No reachable shelter found. Contact the control room.")
+    note = f"shelter chosen: {d['name']} (no. {d['shelter_id']})"
+    return S.enrich(cid, {**details, **out, "hold": None, "requires_hold": True}, actor=actor, note=note, expected_update=case["updated_at"])
 
 
-def _reroute(cid, reason):
-    """After a shelter says no (D-32): log which shelter and why, then send the case to the next suitable one.
-    If none is left the case stays denied_at_shelter for the coordinator."""
+def _details(body):
+    count, purpose = body.get("count"), body.get("purpose")
+    if type(count) is not int or not 1 <= count <= 6:
+        raise ValueError("Check party size (1 to 6). Contact control for larger groups.")
+    if purpose not in ("General", "Women", "Families", "Children", "Drug addicts", "Recovery Shelter", "Disabled Person"):
+        raise ValueError("Select a shelter category")
+    return {"count": count, "crew_purpose": purpose}
+
+
+def _confirm(cid, user, body):
+    details = _details(body)
     case = S.get_case(cid)
-    dest = case.get("destination")
-    denied = case.get("denied_shelters", []) + ([{"shelter_id": dest["shelter_id"], "name": dest.get("name"), "reason": reason}]
-                                               if dest else [])
+    dest = (case or {}).get("destination")
+    if not dest or case["state"] not in store.VAN_HOLDS or case.get("crew_id") != user:
+        raise store.Conflict(cid)
+    sid = dest["shelter_id"]
+    if body.get("shelter_id") != sid or dest["purpose"] != details["crew_purpose"]:
+        raise store.InvalidTransition("Check the shelter category and search again")
+    count = details["count"]
+    if (case.get("hold") or {}).get("until", 0) > beds.clock():
+        if case["hold"]["count"] == count:
+            return case
+        raise store.InvalidTransition("A different party size is already held")
+    shelter = _catalog().get(sid)
+    if not shelter or shelter.get("purpose") != dest["purpose"]:
+        raise store.Conflict(cid)
+    hold = beds.reserve(S3, BUCKET, shelter, cid, count)
     try:
-        # the van is at the shelter that said no, so road times start there
-        nxt = _pick({**case, "denied_shelters": denied}, start=dest and (dest["lat"], dest["lon"]))
-    except ValueError:
-        nxt = {"destination": None, "backup": None}
-    S.enrich(cid, {"denied_shelters": denied, **nxt}, actor="rules", note=_chosen(nxt))
-    return S.transition(cid, "rerouted", actor="rules") if nxt["destination"] else S.get_case(cid)
+        return S.enrich(cid, {**details, "hold": hold, "requires_hold": True}, actor=user, expected_update=case["updated_at"],
+                        note=f"crew confirmed {count} place(s) at {sid}")
+    except (store.InvalidTransition, store.Conflict):
+        beds.finish(S3, BUCKET, cid, hold)
+        raise
+
 
 
 def _route(crew, body):
     lat, lon, seats = body.get("lat"), body.get("lon"), body.get("seats", 6)
-    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (lat, lon, seats)) or seats < 1:
-        raise ValueError("lat, lon and seats (>= 1) must be numbers")
-    mine = [c for c in S.list_open() if c.get("crew_id") == crew and c["state"] in ("claimed", "en_route")]
+    if not all(type(v) in (int, float) for v in (lat, lon)) or not geo.in_delhi(lat, lon):
+        raise ValueError("Route planning needs a location in Delhi")
+    if type(seats) is not int or seats < 1:
+        raise ValueError("Seats must be a positive whole number")
+    held = [c for c in S.list_open() if c.get("crew_id") == crew and c["state"] in store.VAN_HOLDS]
+    mine = [c for c in held if c["state"] in ("claimed", "en_route")]
+    seats -= sum(c.get("count") or 1 for c in held if c["state"] not in ("claimed", "en_route"))
     if not mine:
         return {"order": [], "left_for_another_van": [], "minutes": 0}
     pts = [(lat, lon)] + [(c["lat"], c["lon"]) for c in mine]
     m = roads.minutes_matrix(ROUTES, pts, pts)
-    order, left = rules.order_stops([c["case_id"] for c in mine], m, [c.get("count") or 1 for c in mine], int(seats))
+    if any(roads.UNREACHABLE in row for row in m):
+        raise ValueError("Incomplete road times. Check the pickups with the control room.")
+    order, left = rules.order_stops([c["case_id"] for c in mine], m, [c.get("count") or 1 for c in mine], seats)
     idx = {c["case_id"]: i + 1 for i, c in enumerate(mine)}
     path = [0] + [idx[i] for i in order]
     return {"order": order, "left_for_another_van": left, "minutes": round(sum(m[a][b] for a, b in zip(path, path[1:])), 1)}
 
 
-def _after_refusal(cid, blanket):
-    """Log the blanket; on a cold night schedule a one-time re-check that puts the case back in the queue (D-21, D-33).
-    The schedule is made first: if the state change then fails, the re-check finds the case moved and does nothing."""
-    t = S.get_case(cid).get("min_temp_c")
-    when = rules.recheck_at(t, datetime.now(timezone.utc))
-    note = (f"Re-check at {when.astimezone(IST).strftime('%H:%M')} IST" if when else
-            f"No re-check: tonight's low {t:.1f}°C is not below {rules.RECHECK_BELOW_C}°C")
-    case = S.enrich(cid, {"blanket_given": bool(blanket), "recheck_note": note}, actor="rules",
-                    note="blanket given" if blanket else "refusal noted")
-    if when is None:
-        return case
-    SCHEDULER.create_schedule(
-        Name=f"rro-recheck-{cid}-{int(when.timestamp())}", GroupName="default",
-        ScheduleExpression=f"at({when.strftime('%Y-%m-%dT%H:%M:%S')})", ScheduleExpressionTimezone="UTC",
-        FlexibleTimeWindow={"Mode": "OFF"}, ActionAfterCompletion="DELETE",
-        Target={"Arn": os.environ["RECHECK_FUNCTION_ARN"], "RoleArn": os.environ["SCHEDULER_ROLE_ARN"],
-                "Input": json.dumps({"case_id": cid})})
-    return S.transition(cid, "recheck_scheduled", actor="rules",
-                        reason=f"re-check at {when.astimezone(IST).strftime('%H:%M')} IST")
+def _schedule(case):
+    cid = case["case_id"]
+    when = datetime.fromisoformat(case["recheck_due"])
+    try:
+        SCHEDULER.create_schedule(
+            Name=f"rro-recheck-{cid}-{int(when.timestamp())}", GroupName="default",
+            ScheduleExpression=f"at({when.strftime('%Y-%m-%dT%H:%M:%S')})", ScheduleExpressionTimezone="UTC",
+            FlexibleTimeWindow={"Mode": "OFF"}, ActionAfterCompletion="DELETE",
+            Target={"Arn": os.environ["RECHECK_FUNCTION_ARN"], "RoleArn": os.environ["SCHEDULER_ROLE_ARN"],
+                    "Input": json.dumps({"case_id": cid, "due": case["recheck_due"]})})
+    except (BotoCoreError, ClientError) as exc:
+        # The same refusal always has the same schedule name, even after a lost response.
+        if not isinstance(exc, ClientError) or exc.response["Error"]["Code"] != "ConflictException":
+            print(json.dumps({"operation": "schedule_failed"}))
+            return case
+    note = f"Re-check at {when.astimezone(IST).strftime('%H:%M')} IST"
+    return S.transition(cid, "recheck_scheduled", actor="rules", reason=note,
+                        extra={"recheck_note": note}, expected_update=case["updated_at"])
+
+
+def _intake(case):
+    try:
+        LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
+                      Payload=json.dumps({"case_id": case["case_id"]}).encode())
+    except (BotoCoreError, ClientError):
+        print(json.dumps({"operation": "invoke_failed"}))
+        try:
+            S.enrich(case["case_id"], {"intake_retry": True}, actor="rules", note="intake pending",
+                     expected_update=case["updated_at"], triage=False)
+        except (store.Conflict, store.InvalidTransition):
+            pass  # the age check still covers a concurrent claim
+
+
+def _create(report, actor, ref=None):
+    case = S.create_case({**report, "demo": True, "requires_hold": True, "intake_pending": True},
+                         actor=actor, case_id=ref)
+    print(json.dumps({"operation": "report", "seed": actor == "demo-seed"}))
+    _intake(case)
+    return case
+
+
+def _repair():
+    now = datetime.now(timezone.utc)
+    for c in S.list_open():
+        cid = c["case_id"]
+        try:
+            if c.get("recheck_due") and c["state"] in ("refused", "recheck_scheduled"):
+                if datetime.fromisoformat(c["recheck_due"]) <= now:
+                    S.transition(cid, "triaged", actor="rules", reason="overdue refusal re-check",
+                                 expected_update=c["updated_at"])
+                    print(json.dumps({"operation": "recheck_recovered"}))
+                elif c["state"] == "refused":
+                    _schedule(c)
+                continue
+            if c.get("intake_pending") and not c.get("intake_retried") and (
+                    c.get("intake_retry") or now - datetime.fromisoformat(c["created_at"]) > timedelta(minutes=5)):
+                c = S.enrich(cid, {"intake_retried": True, "intake_retry": False}, actor="rules",
+                             note="retry intake", expected_update=c["updated_at"], triage=False)
+                _intake(c)
+                print(json.dumps({"operation": "intake_retry"}))
+        except (store.Conflict, store.InvalidTransition):
+            continue
+    return {"checked": True}
 
 
 def _top_up():
@@ -353,16 +442,14 @@ def _top_up():
     missing = [(t, lm) for t, lm in demo.CASES if t not in waiting]
     added = 0
     for text, landmark in missing[:max(0, DEMO_WAITING - (len(demo.CASES) - len(missing)))]:
-        case = S.create_case(_report({"text": text, "landmark": landmark}), actor="demo-seed")
-        LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
-                      Payload=json.dumps({"case_id": case["case_id"]}).encode())
+        _create(_report({"text": text, "landmark": landmark}), actor="demo-seed")
         added += 1
     return {"added": added, "retired": retired}
 
 
 def handler(event, context):
     if "routeKey" not in event:  # EventBridge schedule
-        return _top_up()
+        return _repair() if event.get("repair") else _top_up()
     route = event.get("routeKey", "")
     cid = (event.get("pathParameters") or {}).get("id")
     try:
@@ -388,18 +475,20 @@ def handler(event, context):
             if not by_landmark:
                 _spend_public("public_report", event)
             try:
-                case = S.create_case(report, actor=actor, case_id=ref)
+                case = _create(report, actor, ref)
             except store.Conflict:  # the same report raced in twice
                 return _resp(200, {"case_id": ref, "state": "reported"})
-            LAMBDA.invoke(FunctionName=os.environ["ENRICH_FUNCTION"], InvocationType="Event",
-                          Payload=json.dumps({"case_id": case["case_id"]}).encode())
             return _resp(201, case)
         if route == "POST /cases/{id}/destination":
             _require(groups, "crew")
             _own_case(cid, user, groups)
             _spend("staff_paid")
-            out = _destination(cid, actor)
-            return _resp(200, out) if out else _resp(404, {"error": "not found"})
+            out = _destination(cid, actor, _details(body) if body else None)
+            return _resp(200, {k: out[k] for k in ("destination", "backup")}) if out else _resp(404, {"error": "not found"})
+        if route == "POST /cases/{id}/confirm":
+            _require(groups, "crew")
+            _own_case(cid, user, groups)
+            return _resp(200, _confirm(cid, user, body))
         if route == "POST /crews/{crew}/route":
             crew = (event.get("pathParameters") or {}).get("crew", "")[:64]
             _require(groups, "crew")
@@ -431,11 +520,8 @@ def handler(event, context):
         if route == "GET /shelters":
             return _resp(200, _shelters())
         if route == "GET /track/{id}":  # the 32-hex id is only known to whoever sent the report
-            case = S.get_case(cid) if ID_RE.match(cid or "") else None
-            if not case:
-                return _resp(404, {"error": "not found"})
-            return _resp(200, {"state": case["state"], "updated_at": case["updated_at"],
-                               "shelter": (case.get("destination") or {}).get("name")})
+            status = S.tracking(cid) if ID_RE.match(cid or "") else None
+            return _resp(200, status) if status else _resp(404, {"error": "not found"})
         if route == "POST /track/{id}/withdraw":  # the reporter: "they left / got help", before any van takes it
             case = S.get_case(cid) if ID_RE.match(cid or "") else None
             if not case:
@@ -443,7 +529,7 @@ def handler(event, context):
             if case["state"] not in store.CLAIMABLE:
                 why = "already closed" if case["state"] in store.CLOSED else "a van is already on it"
                 raise store.InvalidTransition(f"{case['state']} -> cancelled ({why})")
-            S.transition(cid, "cancelled", actor="public:reporter", reason=f"reporter: {str(body.get('reason') or 'withdrawn')[:100]}")
+            S.transition(cid, "cancelled", actor="public:reporter", expected_update=case["updated_at"], reason=f"reporter: {str(body.get('reason') or 'withdrawn')[:100]}")
             return _resp(200, {"state": "cancelled"})
         if route == "POST /track/{id}/note":  # the reporter tells the van what changed ("moved to the bus stop")
             text = str(body.get("text") or "").strip()[:200]
@@ -455,7 +541,7 @@ def handler(event, context):
             return _resp(200, {"ok": True})
         if route == "POST /shelters/{id}/beds":  # the caretaker knows tonight's free beds better than DUSIB's daily count
             _require(groups, "caretaker")
-            if cid not in {s["shelter_id"] for s in _shelters()}:
+            if cid not in _catalog():
                 return _resp(404, {"error": "no such shelter"})
             if "coordinator" not in groups and _assigned(user) != cid:
                 raise Forbidden("only this shelter's caretaker can set its beds")
@@ -463,12 +549,13 @@ def handler(event, context):
             if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= 500:
                 raise ValueError("spare_beds must be a whole number from 0 to 500")
             rec = {"spare_beds": n, "night_date": datetime.now(IST).date().isoformat(), "at": store.now(), "by": user}
-            S3.put_object(Bucket=BUCKET, Key=f"beds/{cid}.json", Body=json.dumps(rec).encode())
-            return _resp(200, rec)
+            return _resp(200, beds.recount(S3, BUCKET, cid, rec))
         if route == "GET /me":
             return _resp(200, {"user": user, "groups": sorted(groups), "shelter_id": _assigned(user) if user else None})
         if route == "POST /staff":  # the control room adds a login; nobody signs themselves up as staff
             _require(groups)  # coordinator only
+            if user == "coordinator-1":
+                raise Forbidden("The shared demo login cannot create staff accounts")
             name, role = str(body.get("username", "")).strip().lower(), body.get("role")
             if not NEW_STAFF_RE.match(name) or role not in STAFF_ROLES:
                 raise ValueError("username: 3-24 lowercase letters, digits or '-', starting with a letter; role: crew or caretaker")
@@ -485,7 +572,9 @@ def handler(event, context):
         if route == "POST /staff/{user}/shelter":
             _require(groups)  # coordinator only
             who, sid = (event.get("pathParameters") or {}).get("user", ""), body.get("shelter_id")
-            if not USER_RE.match(who) or sid not in {s["shelter_id"] for s in _shelters()}:
+            if user == "coordinator-1" and who != "caretaker-1":
+                raise Forbidden("Only the demo caretaker may be reassigned")
+            if not USER_RE.match(who) or sid not in _catalog():
                 raise ValueError("need a username and a known shelter_id")
             S3.put_object(Bucket=BUCKET, Key=f"staff/{who}.json", ContentType="application/json",
                           Body=json.dumps({"shelter_id": sid, "by": user, "at": store.now()}).encode())
@@ -513,11 +602,15 @@ def handler(event, context):
                 raise ValueError("crew_id required")
             if not ("crew" in groups and crew == user) and crew not in _vans():
                 raise ValueError(f"no van login called {crew[:40]}")
-            return _resp(200, S.claim_case(cid, crew_id=crew[:64]))
+            claimed = S.claim_case(cid, crew_id=crew[:64])
+            seconds = (datetime.fromisoformat(claimed["updated_at"]) - datetime.fromisoformat(claimed["created_at"])).total_seconds()
+            print(json.dumps({"operation": "dispatch", "seconds": round(seconds, 1)}))
+            return _resp(200, claimed)
         if route == "POST /cases/{id}/transition":
             to, reason = str(body.get("to", "")), body.get("reason")
             if to not in store.ALLOWED_FROM:
                 raise ValueError(f"unknown state: {to[:40]}")
+            before = S.get_case(cid)
             _check_move(cid, to, user, groups)
             reason = str(reason)[:200] if reason else None
             if to == "duplicate":  # must point at another case that stays open, so the people are never lost
@@ -526,11 +619,30 @@ def handler(event, context):
                 if not target or target["state"] in store.CLOSED:
                     raise ValueError("duplicate needs `of`: another open case")
                 reason = f"same as {of}. {reason or ''}".strip()[:200]
-            out = S.transition(cid, to, actor=actor, reason=reason)
+            hold = (before or {}).get("hold")
+            if to == "delivered" and (before or {}).get("requires_hold") and (hold or {}).get("until", 0) <= beds.clock():
+                raise store.InvalidTransition("Ask the crew to confirm space before arrival")
+            extra = {}
+            if to == "refused" and before:
+                due = rules.recheck_at(before.get("min_temp_c"), datetime.now(timezone.utc))
+                extra = {"blanket_given": bool(body.get("blanket")), "recheck_due": due and due.isoformat(),
+                         "recheck_note": "Re-check pending. Control room to verify." if due else
+                         f"No re-check: tonight's low {before['min_temp_c']:.1f}°C is not below {rules.RECHECK_BELOW_C}°C"}
+            out = S.transition(cid, to, actor=actor, reason=reason, extra=extra,
+                               expected_update=(before or {}).get("updated_at"))
+            if hold and not out.get("hold"):
+                beds.finish(S3, BUCKET, cid, hold, delivered=to == "delivered")
             if to == "denied_at_shelter":
-                out = _reroute(cid, reason)
-            if to == "refused":
-                out = _after_refusal(cid, body.get("blanket"))
+                print(json.dumps({"operation": "denial"}))
+                try:
+                    out = _destination(cid, "rules")
+                    print(json.dumps({"operation": "reroute"}))
+                except (BotoCoreError, ClientError, ValueError, store.Conflict) as e:
+                    print("shelter search pending:", repr(e))
+            if to == "refused" and out.get("recheck_due"):
+                out = _schedule(out)
+            if to == "delivered":
+                print(json.dumps({"operation": "arrival"}))
             return _resp(200, out)
         return _resp(404, {"error": f"no route {route}"})
     except ValueError as e:  # includes json.JSONDecodeError
